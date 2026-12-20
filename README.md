@@ -142,3 +142,33 @@ inicial, em "Instale no celular".
 apple-touch-icon e no `manifest.json`). Os dois PNGs foram enviados ao
 GitHub e confirmados abrindo no link público em 2026-12-20, então a
 instalação como app mostra a casinha tropical na tela inicial.
+
+## Proteção anti-robô do autocadastro (20/12/2026)
+
+Depois de uma rajada automatizada de 30 cadastros de teste
+("Teste ChaosMonkey N") pelo link público, o autocadastro ganhou:
+
+- **Continha anti-robô validada no servidor**: o formulário mostra uma
+  soma simples ("Quanto é 3 + 4?"); a resposta é conferida na RPC
+  `ct_autocadastro` contra o desafio emitido por `ct_novo_desafio()`
+  (uso único, expira em 15 minutos). Vale também para chamada direta
+  na API, sem passar pela página.
+- **Rate-limit no banco**: no máximo 6 autocadastros em 15 minutos,
+  12 por hora, e pausa automática se já houver 8 cadastros aguardando
+  liberação — com mensagem amigável pedindo para tentar mais tarde ou
+  falar com o administrador.
+- **Honeypot**: campo invisível no formulário; se vier preenchido, o
+  cadastro é recusado.
+- **Bloqueio do padrão conhecido**: nome/login de teste da rajada
+  ("Teste ChaosMonkey"/"chaosmonkey") é recusado no servidor.
+
+Limitações honestas: a continha é simples de propósito (moradores
+pouco técnicos no celular) — um script determinado que leia a pergunta
+consegue responder; quem segura rajada de verdade é o rate-limit +
+pausa por pendentes + aprovação manual do admin (nenhum autocadastro
+acessa sem liberação). Não há captcha de terceiro nem código de
+convite, para não criar atrito nem depender de conta nova.
+
+Publicação: executar `protecao-autocadastro.sql` no Supabase ANTES de
+publicar a página nova; depois de testar, executar o PASSO 2 do mesmo
+arquivo para remover a assinatura antiga sem desafio.

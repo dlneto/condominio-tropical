@@ -331,6 +331,37 @@ begin
   end if;
 end $$;
 
+-- admin troca a própria senha pelo dashboard (pedido do Davi em
+-- 2026-12-20): exige sessão de admin E a senha atual; mínimo de 8
+-- caracteres. As sessões de admin ficam na tabela sessoes
+-- (tipo = 'admin'), então as outras sessões de admin são encerradas
+-- e só a sessão atual continua valendo.
+create or replace function public.ct_trocar_senha_admin(
+  p_token text, p_senha_atual text, p_nova_senha text)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare
+  r record;
+  v_sal text := encode(extensions.gen_random_bytes(16), 'hex');
+  v_encerradas int;
+begin
+  perform public.ct_exigir_admin(p_token);
+  if char_length(coalesce(p_nova_senha,'')) < 8 then
+    raise exception 'senha curta'; end if;
+  if p_nova_senha = 'TROPICAL-MUDAR' then
+    raise exception 'escolha outra senha'; end if;
+  select * into r from public.admin where id = 1;
+  if r.senha_hash is null
+     or r.senha_hash <> public.ct_hash(r.sal, coalesce(p_senha_atual,'')) then
+    raise exception 'senha atual nao confere'; end if;
+  update public.admin set sal = v_sal,
+    senha_hash = public.ct_hash(v_sal, p_nova_senha) where id = 1;
+  delete from public.sessoes
+   where tipo = 'admin'
+     and token_hash <> encode(extensions.digest(coalesce(p_token,''), 'sha256'), 'hex');
+  get diagnostics v_encerradas = row_count;
+  return jsonb_build_object('ok', true, 'sessoes_encerradas', v_encerradas);
+end $$;
+
 -- ------------------------------------------------------------- leitura
 -- painel completo (admin) ou só a própria casa (morador)
 create or replace function public.ct_painel(p_token text)
@@ -505,6 +536,36 @@ begin
     precisa_trocar_senha = true where id = p_id and login is not null;
   if not found then raise exception 'morador sem login'; end if;
   delete from public.sessoes where morador_id = p_id;
+end $$;
+
+-- admin define uma nova senha para a moradora direto pelo dashboard
+-- (pedido do Davi em 2026-12-20): mínimo de 8 caracteres, novo
+-- sal/hash, sessões e códigos/tokens de redefinição dela são apagados
+-- (força novo login) e a troca é exigida no próximo acesso, porque a
+-- senha definida pelo admin é temporária. O fluxo de código de
+-- redefinição (ct_gerar_codigo_redefinicao) continua existindo.
+create or replace function public.ct_definir_senha_morador(
+  p_token text, p_id uuid, p_nova_senha text)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare
+  r record;
+  v_sal text := encode(extensions.gen_random_bytes(16), 'hex');
+begin
+  perform public.ct_exigir_admin(p_token);
+  if char_length(coalesce(p_nova_senha,'')) < 8 then
+    raise exception 'senha curta'; end if;
+  if p_nova_senha = 'TROPICAL-MUDAR' then
+    raise exception 'escolha outra senha'; end if;
+  update public.moradores set sal = v_sal,
+    senha_hash = public.ct_hash(v_sal, p_nova_senha),
+    precisa_trocar_senha = true
+   where id = p_id and login is not null
+  returning nome, casa, login into r;
+  if not found then raise exception 'morador sem login'; end if;
+  delete from public.sessoes where morador_id = p_id;
+  delete from public.redefinicoes_senha where morador_id = p_id;
+  return jsonb_build_object('ok', true, 'nome', r.nome,
+                            'casa', r.casa, 'login', r.login);
 end $$;
 
 create or replace function public.ct_excluir_morador(p_token text, p_id uuid)
@@ -911,6 +972,54 @@ returns jsonb language sql security definer set search_path = public as $$
   from public.casas c
 $$;
 
+
+-- ------------------------------------------------- proteção anti-rajada
+-- Implantada em 20/12/2026 após rajada automatizada de 30 cadastros de
+-- teste ("Teste ChaosMonkey N") pelo autocadastro público.
+-- Travas: (1) rate-limit no banco, (2) desafio matemático validado no
+-- servidor (uso único, expira em 15 min), (3) honeypot no formulário,
+-- (4) bloqueio do padrão conhecido de teste.
+create table if not exists public.desafios_cadastro (
+  id uuid primary key default gen_random_uuid(),
+  resposta text not null,
+  criado_em timestamptz not null default now()
+);
+alter table public.desafios_cadastro enable row level security;
+
+-- emite um desafio novo para o formulário de autocadastro
+create or replace function public.ct_novo_desafio()
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare v_a int; v_b int; v_id uuid;
+begin
+  delete from public.desafios_cadastro
+   where criado_em < now() - interval '1 hour';
+  v_a := 2 + floor(random() * 8)::int;
+  v_b := 2 + floor(random() * 8)::int;
+  insert into public.desafios_cadastro (resposta)
+  values ((v_a + v_b)::text) returning id into v_id;
+  return jsonb_build_object('id', v_id,
+    'pergunta', 'Quanto é ' || v_a || ' + ' || v_b || '?');
+end $$;
+
+-- rate-limit + padrão de teste (helper interno, não chamável de fora)
+create or replace function public.ct_proteger_autocadastro(p_nome text, p_login text)
+returns void language plpgsql security definer set search_path = public as $$
+declare v_15min int; v_hora int; v_pendentes int;
+begin
+  if lower(trim(coalesce(p_nome,''))) like 'teste chaosmonkey%'
+     or lower(trim(coalesce(p_login,''))) like 'chaosmonkey%' then
+    raise exception 'cadastro recusado'; end if;
+  select count(*) into v_15min from public.moradores
+   where origem = 'autocadastro'
+     and criado_em > now() - interval '15 minutes';
+  select count(*) into v_hora from public.moradores
+   where origem = 'autocadastro'
+     and criado_em > now() - interval '1 hour';
+  select count(*) into v_pendentes from public.moradores where pendente;
+  if v_15min >= 6 or v_hora >= 12 or v_pendentes >= 8 then
+    raise exception 'muitos cadastros recentes'; end if;
+end $$;
+
 -- Autocadastro pelo link: SOMENTE a responsável pelo contrato da casa
 -- (responsavel_contrato = true sempre; uma conta por casa). Casa já
 -- cadastrada ou com cadastro aguardando liberação é recusada.
@@ -919,14 +1028,27 @@ $$;
 create or replace function public.ct_autocadastro(
   p_casa int, p_nome text, p_telefone text, p_data_nascimento date,
   p_email text, p_login text, p_senha text, p_veiculos jsonb,
-  p_aceite_lgpd boolean)
+  p_aceite_lgpd boolean, p_desafio_id uuid, p_desafio_resposta text,
+  p_honeypot text)
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare
   v_login text := lower(trim(coalesce(p_login,'')));
   v_email text := lower(trim(coalesce(p_email,'')));
   v_sal text := encode(extensions.gen_random_bytes(16), 'hex');
   v_id uuid; v_ocupada boolean; v jsonb; v_placa text; v_qtd int;
+  v_resposta text;
 begin
+  -- travas anti-robô (valem também para chamada direta na API)
+  if trim(coalesce(p_honeypot,'')) <> '' then
+    raise exception 'cadastro recusado'; end if;
+  perform public.ct_proteger_autocadastro(p_nome, p_login);
+  delete from public.desafios_cadastro
+   where id = p_desafio_id
+     and criado_em > now() - interval '15 minutes'
+  returning resposta into v_resposta;
+  if v_resposta is null
+     or trim(coalesce(p_desafio_resposta,'')) <> v_resposta then
+    raise exception 'desafio incorreto'; end if;
   if p_casa is null or p_casa not between 1 and 37 then
     raise exception 'casa invalida'; end if;
   if char_length(trim(coalesce(p_nome,''))) < 2 then
@@ -1013,6 +1135,66 @@ begin
   end if;
 end $$;
 
+-- admin reseta uma casa de uma vez: apaga veículos, moradores
+-- (responsável, demais moradores e cadastro pendente), sessões e
+-- códigos/tokens de redefinição ligados a eles, e libera a casa para
+-- novo cadastro. Avisos do Mural, comentários e ocorrências são
+-- mantidos como histórico do condomínio: mural_posts/mural_comentarios
+-- têm autor_id com on delete set null (nome e casa já ficam gravados
+-- no próprio aviso/comentário) e ocorrencias não referencia morador.
+-- Idempotente: resetar casa já livre apenas confirma o estado.
+create or replace function public.ct_resetar_casa(p_token text, p_casa int)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare
+  v_cadastrada boolean;
+  v_moradores int;
+  v_veiculos int;
+  v_sessoes int;
+  v_codigos int;
+begin
+  perform public.ct_exigir_admin(p_token);
+  if p_casa is null or p_casa not between 1 and 37 then
+    raise exception 'casa invalida';
+  end if;
+  select cadastrada into v_cadastrada
+    from public.casas
+   where numero = p_casa
+     for update;
+  if not found then raise exception 'casa nao encontrada'; end if;
+
+  select count(*) into v_moradores
+    from public.moradores where casa = p_casa;
+  select count(*) into v_veiculos
+    from public.veiculos where casa = p_casa;
+  select count(*) into v_sessoes
+    from public.sessoes s
+    join public.moradores m on m.id = s.morador_id
+   where m.casa = p_casa;
+  select count(*) into v_codigos
+    from public.redefinicoes_senha r
+    join public.moradores m on m.id = r.morador_id
+   where m.casa = p_casa;
+
+  delete from public.veiculos where casa = p_casa;
+  delete from public.sessoes
+   where morador_id in (select id from public.moradores where casa = p_casa);
+  delete from public.redefinicoes_senha
+   where morador_id in (select id from public.moradores where casa = p_casa);
+  delete from public.moradores where casa = p_casa;
+  update public.casas
+     set cadastrada = false, atualizado_em = now()
+   where numero = p_casa;
+
+  return jsonb_build_object(
+    'ok', true,
+    'casa', p_casa,
+    'ja_estava_livre', not v_cadastrada and v_moradores = 0 and v_veiculos = 0,
+    'moradores_excluidos', v_moradores,
+    'veiculos_excluidos', v_veiculos,
+    'sessoes_excluidas', v_sessoes,
+    'codigos_excluidos', v_codigos);
+end $$;
+
 -- ------------------------------------------------------------- permissões
 -- helpers internos não são chamáveis de fora
 revoke execute on function public.ct_hash(text,text) from public, anon, authenticated;
@@ -1022,6 +1204,7 @@ revoke execute on function public.ct_exigir_login(text) from public, anon, authe
 revoke execute on function public.ct_nova_sessao(text,uuid) from public, anon, authenticated;
 revoke execute on function public.ct_mural_limpar() from public, anon, authenticated;
 revoke execute on function public.ct_autor(text,uuid) from public, anon, authenticated;
+revoke execute on function public.ct_proteger_autocadastro(text,text) from public, anon, authenticated;
 -- token de redefinição por e-mail: só a Edge Function (service_role)
 revoke execute on function public.ct_criar_token_redefinicao(text)
   from public, anon, authenticated;
@@ -1034,13 +1217,17 @@ begin
   foreach f in array array[
     'ct_estado()',
     'ct_casas_publicas()',
-    'ct_autocadastro(int,text,text,date,text,text,text,jsonb,boolean)',
+    'ct_novo_desafio()',
+    'ct_autocadastro(int,text,text,date,text,text,text,jsonb,boolean,uuid,text,text)',
     'ct_aprovar_cadastro(text,uuid)',
     'ct_recusar_cadastro(text,uuid)',
+    'ct_resetar_casa(text,int)',
     'ct_definir_senha_admin(text)',
     'ct_login(text,text)',
     'ct_sair(text)',
     'ct_trocar_senha(text,text,text)',
+    'ct_trocar_senha_admin(text,text,text)',
+    'ct_definir_senha_morador(text,uuid,text)',
     'ct_painel(text)',
     'ct_salvar_morador(text,uuid,int,text,text,date,boolean,text,boolean,text)',
     'ct_salvar_morador_casa(text,uuid,text,text,date)',

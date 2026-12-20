@@ -1146,17 +1146,18 @@ function formComentario(postId, c) {
 
 
 // ------------------------------------------------------------ autocadastro
-let cadastro = { casa: null, casas: [] };
+let cadastro = { casa: null, casas: [], desafio: null };
 
 $("btn-autocadastro").onclick = () => abrirCadastro();
 
 async function abrirCadastro() {
-  cadastro = { casa: null, casas: [] };
+  cadastro = { casa: null, casas: [], desafio: null };
   mostrar("tela-cadastro");
   $("cadastro-conteudo").innerHTML =
     `<h2>Cadastrar minha casa</h2><p class="sub">Carregando as casas…</p>`;
   try {
     cadastro.casas = await rpc("ct_casas_publicas");
+    cadastro.desafio = await rpc("ct_novo_desafio");
   } catch (e) {
     $("cadastro-conteudo").innerHTML = `<h2>Cadastrar minha casa</h2>
       <p class="erro">Não consegui carregar as casas agora. Tente de novo em instantes.</p>
@@ -1206,6 +1207,14 @@ function desenharCadastro() {
     </div>
     <label>Repita a senha <input id="cad-senha2" type="password" autocomplete="new-password"></label>
     <p class="sub">Guarde seu login e senha: é com eles que você entra depois que o administrador liberar.</p>
+    <h3>Confirmação anti-robô</h3>
+    <label>${cadastro.desafio ? esc(cadastro.desafio.pergunta) : "Quanto é 2 + 2?"}
+      <input id="cad-desafio" inputmode="numeric" autocomplete="off"
+        placeholder="Digite só o número da resposta"></label>
+    <p class="sub">É uma continha simples para confirmar que é uma pessoa se cadastrando,
+    não um robô.</p>
+    <label style="position:absolute;left:-9999px;top:-9999px" aria-hidden="true">
+      Não preencha este campo <input id="cad-site" tabindex="-1" autocomplete="off"></label>
     <div class="item" style="background:#fdf8ec">
       <div class="titulo">🔒 Privacidade e LGPD</div>
       <div style="font-size:14.5px">
@@ -1293,6 +1302,11 @@ async function enviarCadastro() {
       erro("Veículo incompleto: preencha placa, modelo e cor — ou apague a linha do veículo.");
       return;
     }
+  const desafioResposta = $("cad-desafio").value.trim();
+  if (!/^\d+$/.test(desafioResposta)) {
+    erro("Responda a continha de confirmação anti-robô (só o número).");
+    return;
+  }
   if (!$("cad-lgpd").checked) {
     erro("Para concluir, marque que você leu e está de acordo com as orientações de privacidade (LGPD).");
     return;
@@ -1306,7 +1320,10 @@ async function enviarCadastro() {
       p_data_nascimento: $("cad-nasc").value || null,
       p_email: email,
       p_login: login, p_senha: senha, p_veiculos: veiculos,
-      p_aceite_lgpd: true });
+      p_aceite_lgpd: true,
+      p_desafio_id: cadastro.desafio ? cadastro.desafio.id : null,
+      p_desafio_resposta: desafioResposta,
+      p_honeypot: $("cad-site").value });
     $("cadastro-conteudo").innerHTML = `
       <h2>✅ Cadastro enviado!</h2>
       <p>Seu cadastro da <strong>casa ${cadastro.casa}</strong> foi enviado e está
@@ -1317,6 +1334,12 @@ async function enviarCadastro() {
       <button class="btn" onclick="mostrar('tela-login')">Voltar para entrar</button>`;
   } catch (e) {
     btn.disabled = false; btn.textContent = "Enviar cadastro";
+    try {
+      cadastro.desafio = await rpc("ct_novo_desafio");
+      const rotulo = $("cad-desafio").closest("label");
+      rotulo.childNodes[0].textContent = cadastro.desafio.pergunta + " ";
+      $("cad-desafio").value = "";
+    } catch (_) {}
     const m = String(e.message || e);
     erro(m.includes("email ja existe")
         ? "Esse e-mail já está cadastrado. Use outro e-mail ou entre com seu login."
@@ -1334,6 +1357,12 @@ async function enviarCadastro() {
         ? "Uma das placas já está cadastrada nessa casa. Confira os veículos."
       : m.includes("aceite lgpd")
         ? "Para concluir, marque que você leu e está de acordo com as orientações de privacidade (LGPD)."
+      : m.includes("desafio incorreto")
+        ? "A continha de confirmação não conferiu. Veja a nova pergunta acima e tente de novo."
+      : m.includes("muitos cadastros recentes")
+        ? "Recebemos muitos cadastros agora há pouco e pausamos os novos por segurança. Tente de novo daqui a pouco ou fale com o administrador (Davi)."
+      : m.includes("cadastro recusado")
+        ? "Não foi possível concluir o cadastro. Fale com o administrador (Davi)."
       : m.includes("veiculo incompleto")
         ? "Veículo incompleto: preencha placa, modelo e cor."
       : "Não deu certo: " + m);

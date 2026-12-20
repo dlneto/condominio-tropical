@@ -177,3 +177,9 @@ Ordem de publicação (importante): 1) executar
 cadastro controlado; 4) executar o PASSO 2 do arquivo (drop da
 assinatura antiga sem desafio). Entre 1 e 4 a página antiga continua
 funcionando, mas sem captcha — por isso o passo 4 não deve demorar.
+
+Estado em 20/12/2026 à noite: passos 1 e 2 feitos (SQL executado;
+página publicada no commit aeda8b6). Teste controlado com resposta
+errada foi recusado pelo rate-limit ("muitos cadastros recentes").
+PENDENTE: passo 4/PASSO 2 — executar no SQL Editor:
+`drop function if exists public.ct_autocadastro(int,text,text,date,text,text,text,jsonb,boolean);`

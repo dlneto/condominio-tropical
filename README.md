@@ -172,3 +172,8 @@ convite, para não criar atrito nem depender de conta nova.
 Publicação: executar `protecao-autocadastro.sql` no Supabase ANTES de
 publicar a página nova; depois de testar, executar o PASSO 2 do mesmo
 arquivo para remover a assinatura antiga sem desafio.
+
+Estado em 20/12/2026 à noite: SQL passo 1 executado no Supabase e
+página nova publicada (commit aeda8b6). Falta o PASSO 2 (drop da
+assinatura antiga de `ct_autocadastro` sem desafio) — enquanto ele não
+roda, a porta antiga sem captcha continua existindo na API.

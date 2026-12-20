@@ -1,4 +1,4 @@
--- Condomínio Tropical — administração de moradores (34 casas alugadas)
+-- Condomínio Tropical — administração de moradores (37 casas alugadas)
 -- Rode este arquivo inteiro no SQL Editor do projeto Supabase
 -- condominio-tropical. Pode rodar de novo sem duplicar (idempotente).
 --
@@ -6,13 +6,23 @@
 --   * Nenhuma tabela é legível/gravável direto pelo público (RLS ligado,
 --     sem políticas para anon). Tudo passa por funções RPC security definer.
 --   * Login por usuário/senha guardados com hash SHA-256 + sal por usuário.
---   * Autocadastro pelo link: a pessoa escolhe a casa, preenche os dados
---     e cria o próprio login/senha; o cadastro entra PENDENTE
---     (pendente = true, ativo = false) e só acessa depois que o
---     administrador aprova no dashboard. Casa livre = casa + primeiro
---     morador; casa já cadastrada fica opaca no seletor principal, mas
---     existe a opção "minha casa já está cadastrada" para entrar como
---     morador adicional (também pendente de aprovação).
+--   * Autocadastro pelo link: SOMENTE a pessoa responsável pelo contrato
+--     da casa se autocadastra (uma conta de acesso por casa); ela escolhe
+--     a casa livre, preenche os dados (e-mail obrigatório, para acesso e
+--     recuperação de senha) e cria o próprio login/senha. O cadastro
+--     entra PENDENTE (pendente = true, ativo = false) e só acessa depois
+--     que o administrador aprova no dashboard. Casa já cadastrada ou com
+--     cadastro aguardando liberação fica opaca e não selecionável — não
+--     existe autocadastro de morador adicional.
+--   * Depois de aprovada e logada, a responsável cadastra os DEMAIS
+--     moradores da casa dentro do app (nome, telefone, data de
+--     nascimento; sem login/senha — são só registros da casa) e gerencia
+--     os carros da casa.
+--   * "Esqueci a senha": token de redefinição com hash no banco,
+--     validade curta e uso único. O link é enviado por e-mail pela Edge
+--     Function supabase/functions/redefinir-senha (service_role só lá,
+--     nunca no front/repo); alternativa imediata: o admin gera um código
+--     de redefinição no dashboard e passa para a moradora.
 --   * Cadastro criado pelo admin: senha inicial TROPICAL-MUDAR, com troca
 --     obrigatória no primeiro acesso, e a conta só funciona depois que o
 --     admin ativa o morador (ativo = true).
@@ -23,12 +33,17 @@ create extension if not exists pgcrypto with schema extensions;
 
 -- ---------------------------------------------------------------- tabelas
 create table if not exists public.casas (
-  numero int primary key check (numero between 1 and 34),
+  numero int primary key check (numero between 1 and 37),
   cadastrada boolean not null default false,
   atualizado_em timestamptz not null default now()
 );
+-- correção 20/12/2026: são 37 casas. Em banco já criado, troca o
+-- check antigo pelo novo (1–37) de forma idempotente.
+alter table public.casas drop constraint if exists casas_numero_check;
+alter table public.casas
+  add constraint casas_numero_check check (numero between 1 and 37);
 insert into public.casas (numero)
-  select generate_series(1, 34)
+  select generate_series(1, 37)
   on conflict (numero) do nothing;
 
 create table if not exists public.moradores (
@@ -52,6 +67,11 @@ alter table public.moradores add column if not exists origem text not null defau
 -- aceite das orientações de privacidade/LGPD no autocadastro (data/hora);
 -- cadastro criado pelo admin fica null (origem = 'admin')
 alter table public.moradores add column if not exists aceite_lgpd_em timestamptz;
+-- e-mail da responsável (obrigatório no autocadastro; acesso e
+-- recuperação de senha). Moradores adicionais não têm e-mail/login.
+alter table public.moradores add column if not exists email text;
+create unique index if not exists moradores_email_unico
+  on public.moradores (lower(email)) where email is not null;
 
 -- um único responsável pelo contrato por casa
 create unique index if not exists moradores_um_responsavel_por_casa
@@ -147,6 +167,18 @@ create table if not exists public.sessoes (
   criado_em timestamptz not null default now()
 );
 
+-- tokens/códigos de redefinição de senha: só o hash fica no banco,
+-- validade curta, uso único (usado_em preenchido ao confirmar).
+create table if not exists public.redefinicoes_senha (
+  id uuid primary key default gen_random_uuid(),
+  morador_id uuid not null references public.moradores(id) on delete cascade,
+  tipo text not null check (tipo in ('email','codigo')),
+  token_hash text not null unique,
+  expira_em timestamptz not null,
+  usado_em timestamptz,
+  criado_em timestamptz not null default now()
+);
+
 -- RLS ligado e nenhuma política: acesso direto do público = nenhum.
 alter table public.casas enable row level security;
 alter table public.moradores enable row level security;
@@ -158,6 +190,7 @@ alter table public.mural_posts enable row level security;
 alter table public.mural_comentarios enable row level security;
 alter table public.admin enable row level security;
 alter table public.sessoes enable row level security;
+alter table public.redefinicoes_senha enable row level security;
 
 -- ---------------------------------------------------------------- helpers
 create or replace function public.ct_hash(p_sal text, p_senha text)
@@ -317,13 +350,13 @@ begin
             'id', m.id, 'nome', m.nome, 'telefone', m.telefone,
             'data_nascimento', m.data_nascimento,
             'responsavel_contrato', m.responsavel_contrato,
-            'login', m.login, 'ativo', m.ativo,
+            'login', m.login, 'email', m.email, 'ativo', m.ativo,
             'precisa_trocar_senha', m.precisa_trocar_senha,
             'pendente', m.pendente, 'origem', m.origem,
             'criado_em', m.criado_em,
             'ultimo_acesso', m.ultimo_acesso) order by m.responsavel_contrato desc, m.nome)
           from public.moradores m where m.casa = c.numero
-            and (s.tipo = 'admin' or m.ativo)), '[]'::jsonb),
+            and (s.tipo = 'admin' or not m.pendente)), '[]'::jsonb),
         'veiculos', coalesce((
           select jsonb_agg(jsonb_build_object(
             'id', v.id, 'placa', v.placa, 'modelo', v.modelo, 'cor', v.cor,
@@ -343,7 +376,7 @@ begin
         'id', m.id, 'casa', m.casa, 'nome', m.nome, 'telefone', m.telefone,
         'data_nascimento', m.data_nascimento,
         'responsavel_contrato', m.responsavel_contrato, 'login', m.login,
-        'aceite_lgpd_em', m.aceite_lgpd_em,
+        'email', m.email, 'aceite_lgpd_em', m.aceite_lgpd_em,
         'criado_em', m.criado_em,
         'veiculos', coalesce((
           select jsonb_agg(jsonb_build_object(
@@ -397,15 +430,30 @@ begin
 end $$;
 
 -- ------------------------------------------------------------- escrita admin
+-- remove a assinatura antiga (sem e-mail), se existir
+drop function if exists public.ct_salvar_morador(text,uuid,int,text,text,date,boolean,text,boolean);
+-- Admin cadastra/edita moradores. Uma conta de acesso por casa: login
+-- só para a responsável pelo contrato; demais moradores são registros
+-- sem login/senha/e-mail.
 create or replace function public.ct_salvar_morador(
   p_token text, p_id uuid, p_casa int, p_nome text, p_telefone text,
-  p_data_nascimento date, p_responsavel boolean, p_login text, p_ativo boolean)
+  p_data_nascimento date, p_responsavel boolean, p_login text, p_ativo boolean,
+  p_email text)
 returns uuid language plpgsql security definer set search_path = public as $$
 declare
   v_id uuid; v_login text := nullif(lower(trim(coalesce(p_login,''))), '');
+  v_email text := nullif(lower(trim(coalesce(p_email,''))), '');
   v_sal text := encode(extensions.gen_random_bytes(16), 'hex');
 begin
   perform public.ct_exigir_admin(p_token);
+  if v_login is not null and not coalesce(p_responsavel,false) then
+    raise exception 'conta so para responsavel'; end if;
+  if v_email is not null and v_email !~ '^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$' then
+    raise exception 'email invalido'; end if;
+  if v_login is not null and exists (select 1 from public.moradores
+       where casa = p_casa and login is not null
+         and (p_id is null or id <> p_id)) then
+    raise exception 'casa ja tem conta'; end if;
   if p_responsavel then
     update public.moradores set responsavel_contrato = false
      where casa = p_casa and (p_id is null or id <> p_id);
@@ -413,11 +461,15 @@ begin
   if p_id is null then
     insert into public.moradores
       (casa, nome, telefone, data_nascimento, responsavel_contrato,
-       login, sal, senha_hash, ativo, precisa_trocar_senha, pendente, origem)
+       login, email, sal, senha_hash, ativo, precisa_trocar_senha, pendente, origem)
     values (p_casa, trim(p_nome), nullif(trim(coalesce(p_telefone,'')),''),
-            p_data_nascimento, coalesce(p_responsavel,false), v_login, v_sal,
-            public.ct_hash(v_sal, 'TROPICAL-MUDAR'),
-            coalesce(p_ativo,false), true, false, 'admin')
+            p_data_nascimento, coalesce(p_responsavel,false), v_login,
+            case when v_login is null then null else v_email end,
+            case when v_login is null then null else v_sal end,
+            case when v_login is null then null
+                 else public.ct_hash(v_sal, 'TROPICAL-MUDAR') end,
+            case when v_login is null then false else coalesce(p_ativo,false) end,
+            v_login is not null, false, 'admin')
     returning id into v_id;
   else
     update public.moradores set
@@ -425,7 +477,13 @@ begin
       telefone = nullif(trim(coalesce(p_telefone,'')),''),
       data_nascimento = p_data_nascimento,
       responsavel_contrato = coalesce(p_responsavel,false),
-      login = v_login, ativo = coalesce(p_ativo,false),
+      login = v_login,
+      email = case when v_login is null then null else v_email end,
+      ativo = case when v_login is null then false else coalesce(p_ativo,false) end,
+      senha_hash = case when v_login is null then null else senha_hash end,
+      sal = case when v_login is null then null else sal end,
+      precisa_trocar_senha = case when v_login is null then false
+                                   else precisa_trocar_senha end,
       pendente = pendente and not coalesce(p_ativo,false)
      where id = p_id
     returning id into v_id;
@@ -444,8 +502,8 @@ begin
   perform public.ct_exigir_admin(p_token);
   update public.moradores set sal = v_sal,
     senha_hash = public.ct_hash(v_sal, 'TROPICAL-MUDAR'),
-    precisa_trocar_senha = true where id = p_id;
-  if not found then raise exception 'morador nao encontrado'; end if;
+    precisa_trocar_senha = true where id = p_id and login is not null;
+  if not found then raise exception 'morador sem login'; end if;
   delete from public.sessoes where morador_id = p_id;
 end $$;
 
@@ -675,9 +733,167 @@ begin
 end $$;
 
 
+-- --------------------------------------- moradores da casa (responsável)
+-- Só a responsável pelo contrato, já aprovada e logada, cadastra/edita/
+-- exclui os demais moradores da própria casa (sem login/senha/e-mail).
+create or replace function public.ct_salvar_morador_casa(
+  p_token text, p_id uuid, p_nome text, p_telefone text,
+  p_data_nascimento date)
+returns uuid language plpgsql security definer set search_path = public as $$
+declare s record; v_id uuid;
+  v_telefone text := nullif(trim(coalesce(p_telefone,'')),'');
+begin
+  select * into s from public.ct_exigir_login(p_token);
+  if s.tipo <> 'morador' or not exists (select 1 from public.moradores
+       where id = s.morador_id and responsavel_contrato and ativo
+         and not pendente) then
+    raise exception 'nao autorizado'; end if;
+  if char_length(trim(coalesce(p_nome,''))) < 2 then
+    raise exception 'nome invalido'; end if;
+  if v_telefone is not null and char_length(v_telefone) not between 8 and 20 then
+    raise exception 'telefone invalido'; end if;
+  if p_id is null then
+    insert into public.moradores
+      (casa, nome, telefone, data_nascimento, responsavel_contrato,
+       login, email, sal, senha_hash, ativo, precisa_trocar_senha,
+       pendente, origem)
+    values (s.casa, trim(p_nome), v_telefone, p_data_nascimento, false,
+            null, null, null, null, false, false, false, 'responsavel')
+    returning id into v_id;
+  else
+    update public.moradores set nome = trim(p_nome), telefone = v_telefone,
+      data_nascimento = p_data_nascimento
+     where id = p_id and casa = s.casa and login is null
+       and not responsavel_contrato and not pendente
+    returning id into v_id;
+    if v_id is null then raise exception 'morador nao encontrado'; end if;
+  end if;
+  return v_id;
+end $$;
+
+create or replace function public.ct_excluir_morador_casa(p_token text, p_id uuid)
+returns void language plpgsql security definer set search_path = public as $$
+declare s record;
+begin
+  select * into s from public.ct_exigir_login(p_token);
+  if s.tipo <> 'morador' or not exists (select 1 from public.moradores
+       where id = s.morador_id and responsavel_contrato and ativo
+         and not pendente) then
+    raise exception 'nao autorizado'; end if;
+  delete from public.moradores
+   where id = p_id and casa = s.casa and login is null
+     and not responsavel_contrato and not pendente;
+  if not found then raise exception 'morador nao encontrado'; end if;
+end $$;
+
+-- ------------------------------------------------- esqueci a senha
+-- Cria o token de redefinição por e-mail e devolve (nome, email, token)
+-- SOMENTE para a Edge Function (grant só service_role; ver permissões).
+-- A página nunca recebe o token: a resposta ao usuário é sempre genérica
+-- ("se o e-mail estiver cadastrado, enviamos as instruções").
+create or replace function public.ct_criar_token_redefinicao(p_email text)
+returns table (nome text, email text, token text)
+language plpgsql security definer set search_path = public as $$
+declare r record; v_token text := encode(extensions.gen_random_bytes(32), 'hex');
+begin
+  delete from public.redefinicoes_senha where expira_em <= now();
+  select m.* into r from public.moradores m
+   where lower(m.email) = lower(trim(coalesce(p_email,'')))
+     and m.login is not null and m.ativo and not m.pendente;
+  if not found then return; end if;
+  update public.redefinicoes_senha set usado_em = now()
+   where morador_id = r.id and usado_em is null;
+  insert into public.redefinicoes_senha (morador_id, tipo, token_hash, expira_em)
+  values (r.id, 'email',
+          encode(extensions.digest(v_token, 'sha256'), 'hex'),
+          now() + interval '1 hour');
+  return query select r.nome, r.email, v_token;
+end $$;
+
+-- Alternativa imediata: admin gera um código de redefinição (validade
+-- 24h, uso único) e passa para a moradora. Devolve o código uma vez.
+create or replace function public.ct_gerar_codigo_redefinicao(
+  p_token text, p_id uuid)
+returns text language plpgsql security definer set search_path = public as $$
+declare
+  v_alfabeto text := 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  v_codigo text := ''; v_bytes bytea := extensions.gen_random_bytes(10);
+  i int;
+begin
+  perform public.ct_exigir_admin(p_token);
+  if not exists (select 1 from public.moradores
+                  where id = p_id and login is not null) then
+    raise exception 'morador sem login'; end if;
+  for i in 0..9 loop
+    v_codigo := v_codigo || substr(v_alfabeto,
+      1 + (get_byte(v_bytes, i) % length(v_alfabeto)), 1);
+  end loop;
+  update public.redefinicoes_senha set usado_em = now()
+   where morador_id = p_id and usado_em is null;
+  insert into public.redefinicoes_senha (morador_id, tipo, token_hash, expira_em)
+  values (p_id, 'codigo',
+          encode(extensions.digest(v_codigo, 'sha256'), 'hex'),
+          now() + interval '24 hours');
+  return v_codigo;
+end $$;
+
+-- Confirma a redefinição pelo link do e-mail (token de uso único).
+create or replace function public.ct_confirmar_redefinicao(
+  p_token text, p_nova_senha text)
+returns void language plpgsql security definer set search_path = public as $$
+declare r record; v_sal text := encode(extensions.gen_random_bytes(16), 'hex');
+begin
+  if char_length(coalesce(p_nova_senha,'')) < 6
+     or p_nova_senha = 'TROPICAL-MUDAR' then
+    raise exception 'senha curta'; end if;
+  select * into r from public.redefinicoes_senha
+   where token_hash = encode(extensions.digest(coalesce(p_token,''), 'sha256'), 'hex')
+     and tipo = 'email' and usado_em is null and expira_em > now();
+  if not found then raise exception 'link invalido ou expirado'; end if;
+  update public.moradores set sal = v_sal,
+    senha_hash = public.ct_hash(v_sal, p_nova_senha),
+    precisa_trocar_senha = false where id = r.morador_id;
+  update public.redefinicoes_senha set usado_em = now()
+   where morador_id = r.morador_id and usado_em is null;
+  delete from public.sessoes where morador_id = r.morador_id;
+end $$;
+
+-- Confirma a redefinição pelo código do administrador (login ou e-mail
+-- + código de uso único).
+create or replace function public.ct_confirmar_redefinicao_codigo(
+  p_identificador text, p_codigo text, p_nova_senha text)
+returns void language plpgsql security definer set search_path = public as $$
+declare
+  r record; m record;
+  v_sal text := encode(extensions.gen_random_bytes(16), 'hex');
+  v_codigo text := upper(regexp_replace(coalesce(p_codigo,''), '[^A-Za-z0-9]', '', 'g'));
+begin
+  if char_length(coalesce(p_nova_senha,'')) < 6
+     or p_nova_senha = 'TROPICAL-MUDAR' then
+    raise exception 'senha curta'; end if;
+  select * into m from public.moradores
+   where login is not null and ativo and not pendente
+     and (login = lower(trim(coalesce(p_identificador,'')))
+          or lower(email) = lower(trim(coalesce(p_identificador,''))));
+  if not found then raise exception 'codigo invalido ou expirado'; end if;
+  select * into r from public.redefinicoes_senha
+   where morador_id = m.id and tipo = 'codigo' and usado_em is null
+     and expira_em > now()
+     and token_hash = encode(extensions.digest(v_codigo, 'sha256'), 'hex');
+  if not found then raise exception 'codigo invalido ou expirado'; end if;
+  update public.moradores set sal = v_sal,
+    senha_hash = public.ct_hash(v_sal, p_nova_senha),
+    precisa_trocar_senha = false where id = m.id;
+  update public.redefinicoes_senha set usado_em = now()
+   where morador_id = m.id and usado_em is null;
+  delete from public.sessoes where morador_id = m.id;
+end $$;
+
 -- ------------------------------------------------------------- autocadastro
--- remove a assinatura antiga do autocadastro (sem o aceite LGPD), se existir
+-- remove assinaturas antigas do autocadastro (sem LGPD; com modo
+-- adicional/responsável sim-não), se existirem
 drop function if exists public.ct_autocadastro(int,text,text,text,date,boolean,text,text,jsonb);
+drop function if exists public.ct_autocadastro(int,text,text,text,date,boolean,text,text,jsonb,boolean);
 -- estado público das casas para o seletor do autocadastro (sem dados pessoais):
 -- livre | pendente (aguardando liberação) | ocupada (já cadastrada)
 create or replace function public.ct_casas_publicas()
@@ -686,33 +902,39 @@ returns jsonb language sql security definer set search_path = public as $$
     'numero', c.numero,
     'status', case
       when c.cadastrada or exists (select 1 from public.moradores m
-             where m.casa = c.numero and m.ativo) then 'ocupada'
+             where m.casa = c.numero
+               and (m.ativo or m.responsavel_contrato or m.login is not null))
+        then 'ocupada'
       when exists (select 1 from public.moradores m
              where m.casa = c.numero and m.pendente) then 'pendente'
       else 'livre' end) order by c.numero), '[]'::jsonb)
   from public.casas c
 $$;
 
--- autocadastro pelo link: entra pendente; só acessa após aprovação do admin.
--- p_modo: 'casa' (casa livre, primeiro morador) ou
---         'adicional' (casa já cadastrada, morador adicional).
+-- Autocadastro pelo link: SOMENTE a responsável pelo contrato da casa
+-- (responsavel_contrato = true sempre; uma conta por casa). Casa já
+-- cadastrada ou com cadastro aguardando liberação é recusada.
+-- E-mail obrigatório e único (acesso e recuperação de senha).
 -- p_veiculos: jsonb array de {placa, modelo, cor} (opcional, até 5).
 create or replace function public.ct_autocadastro(
-  p_casa int, p_modo text, p_nome text, p_telefone text,
-  p_data_nascimento date, p_responsavel boolean,
-  p_login text, p_senha text, p_veiculos jsonb, p_aceite_lgpd boolean)
+  p_casa int, p_nome text, p_telefone text, p_data_nascimento date,
+  p_email text, p_login text, p_senha text, p_veiculos jsonb,
+  p_aceite_lgpd boolean)
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare
   v_login text := lower(trim(coalesce(p_login,'')));
+  v_email text := lower(trim(coalesce(p_email,'')));
   v_sal text := encode(extensions.gen_random_bytes(16), 'hex');
   v_id uuid; v_ocupada boolean; v jsonb; v_placa text; v_qtd int;
 begin
-  if p_casa is null or p_casa not between 1 and 34 then
+  if p_casa is null or p_casa not between 1 and 37 then
     raise exception 'casa invalida'; end if;
-  if p_modo not in ('casa','adicional') then
-    raise exception 'modo invalido'; end if;
   if char_length(trim(coalesce(p_nome,''))) < 2 then
     raise exception 'nome invalido'; end if;
+  if v_email !~ '^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$' then
+    raise exception 'email invalido'; end if;
+  if exists (select 1 from public.moradores where lower(email) = v_email) then
+    raise exception 'email ja existe'; end if;
   if v_login = 'admin' or v_login !~ '^[a-z0-9._-]{3,30}$' then
     raise exception 'login invalido'; end if;
   if exists (select 1 from public.moradores where login = v_login) then
@@ -722,24 +944,20 @@ begin
   if not coalesce(p_aceite_lgpd,false) then
     raise exception 'aceite lgpd obrigatorio'; end if;
   select (c.cadastrada or exists (select 1 from public.moradores m
-            where m.casa = c.numero and m.ativo))
+            where m.casa = c.numero
+              and (m.ativo or m.responsavel_contrato or m.login is not null)))
     into v_ocupada from public.casas c where c.numero = p_casa;
-  if p_modo = 'casa' and v_ocupada then
+  if v_ocupada then
     raise exception 'casa ja cadastrada'; end if;
-  if p_modo = 'casa' and exists (select 1 from public.moradores
+  if exists (select 1 from public.moradores
        where casa = p_casa and pendente) then
     raise exception 'casa com cadastro aguardando liberacao'; end if;
-  if p_modo = 'adicional' and not v_ocupada then
-    raise exception 'casa ainda nao cadastrada'; end if;
-  if coalesce(p_responsavel,false) and exists (select 1 from public.moradores
-       where casa = p_casa and responsavel_contrato) then
-    raise exception 'casa ja tem responsavel'; end if;
   insert into public.moradores
     (casa, nome, telefone, data_nascimento, responsavel_contrato,
-     login, sal, senha_hash, ativo, precisa_trocar_senha, pendente, origem,
-     aceite_lgpd_em)
+     login, email, sal, senha_hash, ativo, precisa_trocar_senha, pendente,
+     origem, aceite_lgpd_em)
   values (p_casa, trim(p_nome), nullif(trim(coalesce(p_telefone,'')),''),
-          p_data_nascimento, coalesce(p_responsavel,false), v_login, v_sal,
+          p_data_nascimento, true, v_login, v_email, v_sal,
           public.ct_hash(v_sal, p_senha), false, false, true, 'autocadastro',
           now())
   returning id into v_id;
@@ -804,6 +1022,10 @@ revoke execute on function public.ct_exigir_login(text) from public, anon, authe
 revoke execute on function public.ct_nova_sessao(text,uuid) from public, anon, authenticated;
 revoke execute on function public.ct_mural_limpar() from public, anon, authenticated;
 revoke execute on function public.ct_autor(text,uuid) from public, anon, authenticated;
+-- token de redefinição por e-mail: só a Edge Function (service_role)
+revoke execute on function public.ct_criar_token_redefinicao(text)
+  from public, anon, authenticated;
+grant execute on function public.ct_criar_token_redefinicao(text) to service_role;
 
 -- RPCs da página: só a chave pública (anon) chama; a autorização é interna
 do $$
@@ -812,7 +1034,7 @@ begin
   foreach f in array array[
     'ct_estado()',
     'ct_casas_publicas()',
-    'ct_autocadastro(int,text,text,text,date,boolean,text,text,jsonb,boolean)',
+    'ct_autocadastro(int,text,text,date,text,text,text,jsonb,boolean)',
     'ct_aprovar_cadastro(text,uuid)',
     'ct_recusar_cadastro(text,uuid)',
     'ct_definir_senha_admin(text)',
@@ -820,7 +1042,12 @@ begin
     'ct_sair(text)',
     'ct_trocar_senha(text,text,text)',
     'ct_painel(text)',
-    'ct_salvar_morador(text,uuid,int,text,text,date,boolean,text,boolean)',
+    'ct_salvar_morador(text,uuid,int,text,text,date,boolean,text,boolean,text)',
+    'ct_salvar_morador_casa(text,uuid,text,text,date)',
+    'ct_excluir_morador_casa(text,uuid)',
+    'ct_gerar_codigo_redefinicao(text,uuid)',
+    'ct_confirmar_redefinicao(text,text)',
+    'ct_confirmar_redefinicao_codigo(text,text,text)',
     'ct_redefinir_senha_morador(text,uuid)',
     'ct_excluir_morador(text,uuid)',
     'ct_salvar_veiculo(text,uuid,int,text,text,text)',

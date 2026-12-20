@@ -71,7 +71,7 @@ footer{text-align:center;color:var(--suave);font-size:13.5px;padding:0 16px 40px
 <body>
 <header>
   <h1>🌴 Condomínio Tropical</h1>
-  <p>Administração de moradores · 34 casas</p>
+  <p>Administração de moradores · 37 casas</p>
 </header>
 <main>
 
@@ -98,7 +98,7 @@ footer{text-align:center;color:var(--suave);font-size:13.5px;padding:0 16px 40px
 <!-- login -->
 <section id="tela-login" class="card oculto">
   <h2>Entrar</h2>
-  <p class="sub">Já tem cadastro liberado? Entre com seu login e senha. Ainda não tem? Cadastre-se você mesmo pelo botão abaixo — o administrador libera seu acesso.</p>
+  <p class="sub">Acesso da <strong>responsável pelo contrato</strong> de cada casa (uma conta por casa). Já tem cadastro liberado? Entre com seu login e senha.</p>
   <label>Login
     <input id="login-usuario" type="text" autocomplete="username" autocapitalize="none">
   </label>
@@ -107,10 +107,34 @@ footer{text-align:center;color:var(--suave);font-size:13.5px;padding:0 16px 40px
   </label>
   <button class="btn" id="login-btn">Entrar</button>
   <p class="erro" id="login-erro"></p>
+  <p class="sub"><a href="#" id="link-esqueci">Esqueci a senha</a></p>
+  <div id="esqueci-box" class="oculto">
+    <label>Seu e-mail cadastrado
+      <input id="esqueci-email" type="email" autocomplete="email" placeholder="voce@exemplo.com">
+    </label>
+    <button class="btn btn-sec" id="esqueci-btn">Enviar link de redefinição</button>
+    <p class="ok" id="esqueci-ok"></p>
+    <p class="sub">Não chegou? Peça um <strong>código de redefinição</strong> ao administrador
+    e <a href="#" id="link-codigo">clique aqui</a> para criar uma nova senha com o código.</p>
+    <div id="codigo-box" class="oculto">
+      <label>Seu login ou e-mail
+        <input id="codigo-ident" autocapitalize="none"></label>
+      <label>Código do administrador
+        <input id="codigo-valor" autocapitalize="characters" placeholder="ex.: AB3D-EF7H-JK"></label>
+      <label>Nova senha
+        <input id="codigo-nova" type="password" autocomplete="new-password"></label>
+      <label>Repita a nova senha
+        <input id="codigo-nova2" type="password" autocomplete="new-password"></label>
+      <button class="btn btn-sec" id="codigo-btn">Criar nova senha com o código</button>
+      <p class="erro" id="codigo-erro"></p>
+      <p class="ok" id="codigo-ok"></p>
+    </div>
+  </div>
   <hr style="border:none;border-top:1px solid var(--linha);margin:20px 0 4px">
   <h3 style="margin-top:14px">Ainda não tem acesso?</h3>
-  <p class="sub">A participação é voluntária. Você se cadastra, cria seu próprio login e senha, e o administrador libera o acesso.</p>
-  <button class="btn" id="btn-autocadastro">Sou morador, quero me cadastrar</button>
+  <p class="sub">A participação é voluntária. <strong>Só a responsável pelo contrato</strong> se cadastra
+  e cria o login da casa; depois da liberação do administrador, ela cadastra os demais moradores dentro do app.</p>
+  <button class="btn" id="btn-autocadastro">Sou responsável pelo contrato da minha casa</button>
   <details style="margin-top:18px">
     <summary style="cursor:pointer;font-weight:600;color:var(--verde)">📱 Instale no celular (salvar como aplicativo)</summary>
     <div style="font-size:14.5px;margin-top:8px">
@@ -130,6 +154,21 @@ footer{text-align:center;color:var(--suave);font-size:13.5px;padding:0 16px 40px
 <!-- autocadastro -->
 <section id="tela-cadastro" class="card oculto">
   <div id="cadastro-conteudo"></div>
+</section>
+
+<!-- redefinição de senha pelo link do e-mail -->
+<section id="tela-redefinir" class="card oculto">
+  <h2>Criar nova senha</h2>
+  <p class="sub">Você abriu o link de redefinição enviado para o seu e-mail. Escolha uma nova senha.</p>
+  <label>Nova senha
+    <input id="redefinir-nova" type="password" autocomplete="new-password">
+  </label>
+  <label>Repita a nova senha
+    <input id="redefinir-nova2" type="password" autocomplete="new-password">
+  </label>
+  <button class="btn" id="redefinir-btn">Salvar nova senha</button>
+  <p class="erro" id="redefinir-erro"></p>
+  <p class="ok" id="redefinir-ok"></p>
 </section>
 
 <!-- troca obrigatória de senha -->
@@ -203,7 +242,7 @@ async function rpc(fn, args) {
 }
 
 function mostrar(id) {
-  for (const t of ["tela-config","tela-primeira","tela-login","tela-cadastro","tela-troca","tela-app"])
+  for (const t of ["tela-config","tela-primeira","tela-login","tela-cadastro","tela-redefinir","tela-troca","tela-app"])
     $(t).classList.toggle("oculto", t !== id);
 }
 function erroApp(e) {
@@ -243,10 +282,12 @@ function fmtPlaca(p) {
 }
 
 // ------------------------------------------------------------ entrada
+let tokenRedefinicao = new URLSearchParams(location.search).get("reset") || "";
 async function iniciar() {
   if (SUPABASE_URL.includes("__") || SUPABASE_ANON_KEY.includes("__")) {
     mostrar("tela-config"); return;
   }
+  if (tokenRedefinicao) { mostrar("tela-redefinir"); return; }
   try {
     const estado = await rpc("ct_estado");
     if (!estado.admin_configurado) { mostrar("tela-primeira"); return; }
@@ -268,6 +309,62 @@ $("primeira-btn").onclick = async () => {
     sessao = { tipo: "admin", nome: "Administrador" };
     await carregarPainel(); mostrar("tela-app"); desenhar();
   } catch (e) { $("primeira-erro").textContent = "Não deu certo: " + e.message; }
+};
+
+$("link-esqueci").onclick = e => {
+  e.preventDefault(); $("esqueci-box").classList.toggle("oculto");
+};
+$("link-codigo").onclick = e => {
+  e.preventDefault(); $("codigo-box").classList.toggle("oculto");
+};
+$("esqueci-btn").onclick = async () => {
+  const email = $("esqueci-email").value.trim();
+  const btn = $("esqueci-btn");
+  btn.disabled = true; btn.textContent = "Enviando…";
+  try {
+    await fetch(SUPABASE_URL + "/functions/v1/redefinir-senha", {
+      method: "POST",
+      headers: { "apikey": SUPABASE_ANON_KEY,
+                 "Authorization": "Bearer " + SUPABASE_ANON_KEY,
+                 "Content-Type": "application/json" },
+      body: JSON.stringify({ email })
+    });
+  } catch (e) { /* resposta genérica mesmo se o envio não estiver ativo */ }
+  btn.disabled = false; btn.textContent = "Enviar link de redefinição";
+  $("esqueci-ok").textContent =
+    "Se o e-mail estiver cadastrado, enviamos as instruções de redefinição. " +
+    "Confira sua caixa de entrada (e o spam). O link vale por 1 hora.";
+};
+$("codigo-btn").onclick = async () => {
+  $("codigo-erro").textContent = ""; $("codigo-ok").textContent = "";
+  const n1 = $("codigo-nova").value, n2 = $("codigo-nova2").value;
+  if (n1.length < 6) { $("codigo-erro").textContent = "Use pelo menos 6 caracteres."; return; }
+  if (n1 !== n2) { $("codigo-erro").textContent = "As senhas não conferem."; return; }
+  try {
+    await rpc("ct_confirmar_redefinicao_codigo", {
+      p_identificador: $("codigo-ident").value,
+      p_codigo: $("codigo-valor").value, p_nova_senha: n1 });
+    $("codigo-ok").textContent = "Senha redefinida! Agora entre com seu login e a nova senha.";
+  } catch (e) {
+    $("codigo-erro").textContent = "Código inválido ou expirado. Confira ou peça um novo ao administrador.";
+  }
+};
+$("redefinir-btn").onclick = async () => {
+  $("redefinir-erro").textContent = ""; $("redefinir-ok").textContent = "";
+  const n1 = $("redefinir-nova").value, n2 = $("redefinir-nova2").value;
+  if (n1.length < 6) { $("redefinir-erro").textContent = "Use pelo menos 6 caracteres."; return; }
+  if (n1 !== n2) { $("redefinir-erro").textContent = "As senhas não conferem."; return; }
+  try {
+    await rpc("ct_confirmar_redefinicao",
+      { p_token: tokenRedefinicao, p_nova_senha: n1 });
+    history.replaceState(null, "", location.pathname);
+    tokenRedefinicao = "";
+    $("redefinir-ok").textContent = "Senha redefinida! Voltando para entrar…";
+    setTimeout(() => mostrar("tela-login"), 1500);
+  } catch (e) {
+    $("redefinir-erro").textContent =
+      "Link inválido ou expirado. Volte e peça um novo em \"Esqueci a senha\".";
+  }
 };
 
 $("login-btn").onclick = entrar;
@@ -380,7 +477,7 @@ function desenharCasas() {
         <div class="meta">${m.telefone ? "📞 " + esc(m.telefone) + " · " : ""}
           ${m.data_nascimento ? "nasc. " + fmtData(m.data_nascimento) +
             (a !== null ? " · " + a + " anos" : "") + " · " : ""}
-          login: <strong>${esc(m.login || "—")}</strong> ·
+          login: <strong>${esc(m.login || "—")}</strong>${m.email ? " · ✉️ " + esc(m.email) : ""} ·
           enviado em ${fmtQuando(m.criado_em)}${m.aceite_lgpd_em
             ? " · aceite LGPD em " + fmtQuando(m.aceite_lgpd_em) : ""}</div>
         ${m.veiculos.length ? `<div class="meta">Carro(s): ${m.veiculos.map(v =>
@@ -393,8 +490,8 @@ function desenharCasas() {
     }).join("")}
     <hr style="border:none;border-top:1px solid var(--linha);margin:20px 0 4px">` : "";
   $("conteudo").innerHTML = htmlPendentes + `
-    <h2>Dashboard · 34 casas</h2>
-    <p class="sub">${cadastradas} de 34 casas cadastradas ·
+    <h2>Dashboard · 37 casas</h2>
+    <p class="sub">${cadastradas} de 37 casas cadastradas ·
       ${painel.casas.reduce((n, c) => n + c.moradores.filter(m => !m.pendente).length, 0)} moradores ·
       ${painel.casas.reduce((n, c) => n + c.veiculos.filter(v => !v.pendente).length, 0)} carros</p>
     <input class="busca" id="busca" type="search"
@@ -465,15 +562,21 @@ function htmlCasa(casa, admin) {
         ${m.data_nascimento ? "nasc. " + fmtData(m.data_nascimento) +
           (a !== null ? " · " + a + " anos" : "") : "sem data de nascimento"}
       </div>
-      ${admin ? `<div class="meta">login: <strong>${esc(m.login || "—")}</strong> ·
+      ${admin ? (m.login ? `<div class="meta">login: <strong>${esc(m.login)}</strong>${m.email ? " · ✉️ " + esc(m.email) : ""} ·
         ${m.ativo ? "conta liberada" : "conta NÃO liberada"}${
         m.precisa_trocar_senha ? " · ainda com a senha inicial" : ""}${
-        m.ultimo_acesso ? " · último acesso " + fmtQuando(m.ultimo_acesso) : ""}</div>
-      <div class="acoes">
+        m.ultimo_acesso ? " · último acesso " + fmtQuando(m.ultimo_acesso) : ""}</div>`
+        : `<div class="meta">sem login (registro da casa)</div>`) +
+      `<div class="acoes">
         <button class="btn btn-sec btn-mini" data-editar-morador="${m.id}">Editar</button>
-        <button class="btn btn-sec btn-mini" data-redefinir="${m.id}">Redefinir senha</button>
+        ${m.login ? `<button class="btn btn-sec btn-mini" data-redefinir="${m.id}">Redefinir senha</button>
+        <button class="btn btn-sec btn-mini" data-codigo-redefinicao="${m.id}">Gerar código de redefinição</button>` : ""}
         <button class="btn btn-perigo btn-mini" data-excluir-morador="${m.id}">Excluir</button>
-      </div>` : ""}
+      </div>`
+      : (!m.responsavel_contrato && !m.login ? `<div class="acoes">
+        <button class="btn btn-sec btn-mini" data-editar-morador-casa="${m.id}">Editar</button>
+        <button class="btn btn-perigo btn-mini" data-excluir-morador-casa="${m.id}">Excluir</button>
+      </div>` : "")}
     </div>`;
   }).join("") || `<p class="sub">Nenhum morador cadastrado.</p>`;
   const veiculos = casa.veiculos.map(v => `<div class="item">
@@ -488,16 +591,45 @@ function htmlCasa(casa, admin) {
   return `
     <h2 style="margin-top:14px">Casa ${casa.numero}
       ${admin ? `<span class="selo ${casa.cadastrada ? "" : "livre"}">${casa.cadastrada ? "Cadastrada" : "Livre"}</span>` : ""}</h2>
-    <h3>Moradores</h3>${moradores}
-    ${admin ? `<button class="btn" id="btn-novo-morador">Adicionar morador</button>` : ""}
+    <h3>Moradores</h3>
+    ${admin ? "" : `<p class="sub">Você é a responsável pelo contrato e a única com acesso da casa.
+      Cadastre aqui os demais moradores (eles não têm login) e os carros da casa.</p>`}
+    ${moradores}
+    <button class="btn" id="btn-novo-morador">Adicionar morador</button>
     <h3>Carros</h3>${veiculos}
     <button class="btn" id="btn-novo-veiculo">Adicionar carro</button>`;
 }
 
 function ligarCasa(casa) {
   const admin = painel.tipo === "admin";
-  if (admin && $("btn-novo-morador"))
-    $("btn-novo-morador").onclick = () => formMorador(casa, null);
+  if ($("btn-novo-morador"))
+    $("btn-novo-morador").onclick = () =>
+      admin ? formMorador(casa, null) : formMoradorCasa(casa, null);
+  for (const b of document.querySelectorAll("[data-editar-morador-casa]"))
+    b.onclick = () => formMoradorCasa(casa,
+      casa.moradores.find(m => m.id === b.dataset.editarMoradorCasa));
+  for (const b of document.querySelectorAll("[data-excluir-morador-casa]"))
+    b.onclick = async () => {
+      const m = casa.moradores.find(x => x.id === b.dataset.excluirMoradorCasa);
+      if (!confirm("Excluir " + m.nome + " dos moradores da casa " + casa.numero + "?")) return;
+      try { await rpc("ct_excluir_morador_casa", { p_token: token, p_id: m.id });
+        await recarregar("Morador excluído.");
+      } catch (e) { erroApp(e); }
+    };
+  for (const b of document.querySelectorAll("[data-codigo-redefinicao]"))
+    b.onclick = async () => {
+      const m = casa.moradores.find(x => x.id === b.dataset.codigoRedefinicao);
+      try {
+        const codigo = await rpc("ct_gerar_codigo_redefinicao",
+          { p_token: token, p_id: m.id });
+        abrirModal(`<h2>Código de redefinição · ${esc(m.nome)}</h2>
+          <p class="sub">Passe este código para a moradora (vale 24 horas, uso único).
+          Na tela de entrada, ela toca em "Esqueci a senha" e depois em
+          "clique aqui" para criar a nova senha com o código.</p>
+          <p style="font-size:26px;font-weight:700;letter-spacing:2px;text-align:center">${esc(codigo)}</p>
+          <button class="btn btn-sec" onclick="fecharModal()">Fechar</button>`);
+      } catch (e) { erroApp(e); }
+    };
   for (const b of document.querySelectorAll("[data-editar-morador]"))
     b.onclick = () => formMorador(casa, casa.moradores.find(m => m.id === b.dataset.editarMorador));
   for (const b of document.querySelectorAll("[data-redefinir]"))
@@ -538,6 +670,10 @@ function sugestaoLogin(casa, nome) {
 }
 
 function formMorador(casa, m) {
+  // Uma conta por casa: login/e-mail só para a responsável pelo contrato;
+  // demais moradores são registros sem login.
+  const temResp = casa.moradores.some(x => x.responsavel_contrato);
+  const ehResp = m ? !!m.responsavel_contrato : !temResp;
   abrirModal(`<h2>${m ? "Editar morador" : "Novo morador"} · Casa ${casa.numero}</h2>
     <label>Nome <input id="fm-nome" value="${esc(m?.nome || "")}"></label>
     <div class="grid">
@@ -546,31 +682,70 @@ function formMorador(casa, m) {
       <label>Data de nascimento <input id="fm-nasc" type="date"
         value="${esc(m?.data_nascimento || "")}"></label>
     </div>
-    <label class="check"><input id="fm-resp" type="checkbox"
-      ${m?.responsavel_contrato ? "checked" : ""}> Responsável pelo contrato de locação</label>
-    <label>Login do morador <input id="fm-login" autocapitalize="none"
-      value="${esc(m?.login || "")}" placeholder="ex.: casa07maria"></label>
-    <p class="sub">Senha inicial: <strong>TROPICAL-MUDAR</strong> (troca obrigatória no primeiro acesso).</p>
+    ${ehResp ? `
+    <label class="check"><input id="fm-resp" type="checkbox" checked disabled>
+      Responsável pelo contrato de locação (única conta de acesso da casa)</label>
+    <div class="grid">
+      <label>Login da responsável <input id="fm-login" autocapitalize="none"
+        value="${esc(m?.login || "")}" placeholder="ex.: casa07maria"></label>
+      <label>E-mail <input id="fm-email" type="email" autocomplete="email"
+        value="${esc(m?.email || "")}" placeholder="voce@exemplo.com"></label>
+    </div>
+    <p class="sub">Senha inicial: <strong>TROPICAL-MUDAR</strong> (troca obrigatória no primeiro acesso).
+    O e-mail serve para acesso e recuperação de senha.</p>
     <label class="check"><input id="fm-ativo" type="checkbox"
-      ${m?.ativo ? "checked" : ""}> Conta liberada (só libere quando for entregar o login ao morador)</label>
+      ${m?.ativo ? "checked" : ""}> Conta liberada (só libere quando for entregar o login à responsável)</label>`
+    : `<p class="sub">Morador da casa, sem login — só a responsável pelo contrato tem acesso ao aplicativo.</p>`}
     <p class="erro" id="fm-erro"></p>
     <button class="btn" id="fm-salvar">Salvar</button>
     <button class="btn btn-sec" onclick="fecharModal()">Cancelar</button>`, () => {
-    if (!m) $("fm-nome").oninput = e => {
+    if (ehResp && !m) $("fm-nome").oninput = e => {
       if (!$("fm-login").dataset.tocado)
         $("fm-login").value = sugestaoLogin(casa.numero, e.target.value);
     };
-    $("fm-login").oninput = () => $("fm-login").dataset.tocado = "1";
+    if (ehResp) $("fm-login").oninput = () => $("fm-login").dataset.tocado = "1";
     $("fm-salvar").onclick = async () => {
       try {
         await rpc("ct_salvar_morador", {
           p_token: token, p_id: m?.id || null, p_casa: casa.numero,
           p_nome: $("fm-nome").value, p_telefone: $("fm-telefone").value,
           p_data_nascimento: $("fm-nasc").value || null,
-          p_responsavel: $("fm-resp").checked,
-          p_login: $("fm-login").value, p_ativo: $("fm-ativo").checked });
+          p_responsavel: ehResp,
+          p_login: ehResp ? $("fm-login").value : null,
+          p_ativo: ehResp ? $("fm-ativo").checked : false,
+          p_email: ehResp ? $("fm-email").value : null });
         fecharModal(); await recarregar("Morador salvo.");
       } catch (e) { $("fm-erro").textContent = "Não deu certo: " + e.message; }
+    };
+  });
+}
+
+function formMoradorCasa(casa, m) {
+  abrirModal(`<h2>${m ? "Editar morador" : "Novo morador"} · Casa ${casa.numero}</h2>
+    <p class="sub">🔒 Lembrete (LGPD): cadastre apenas moradores da sua casa e somente
+    com a autorização deles — você é responsável pelos dados informados aqui.
+    Eles não terão login; só você acessa o aplicativo.</p>
+    <label>Nome <input id="fmc2-nome" value="${esc(m?.nome || "")}"></label>
+    <div class="grid">
+      <label>Telefone <input id="fmc2-telefone" inputmode="tel" placeholder="(19) 99999-9999"
+        value="${esc(m?.telefone || "")}"></label>
+      <label>Data de nascimento <input id="fmc2-nasc" type="date"
+        value="${esc(m?.data_nascimento || "")}"></label>
+    </div>
+    <p class="erro" id="fmc2-erro"></p>
+    <button class="btn" id="fmc2-salvar">Salvar</button>
+    <button class="btn btn-sec" onclick="fecharModal()">Cancelar</button>`, () => {
+    $("fmc2-salvar").onclick = async () => {
+      if ($("fmc2-nome").value.trim().length < 2) {
+        $("fmc2-erro").textContent = "Informe o nome do morador."; return;
+      }
+      try {
+        await rpc("ct_salvar_morador_casa", {
+          p_token: token, p_id: m?.id || null,
+          p_nome: $("fmc2-nome").value, p_telefone: $("fmc2-telefone").value,
+          p_data_nascimento: $("fmc2-nasc").value || null });
+        fecharModal(); await recarregar("Morador salvo.");
+      } catch (e) { $("fmc2-erro").textContent = "Não deu certo: " + e.message; }
     };
   });
 }
@@ -833,12 +1008,12 @@ function formComentario(postId, c) {
 
 
 // ------------------------------------------------------------ autocadastro
-let cadastro = { modo: "casa", casa: null, casas: [] };
+let cadastro = { casa: null, casas: [] };
 
-$("btn-autocadastro").onclick = () => abrirCadastro("casa");
+$("btn-autocadastro").onclick = () => abrirCadastro();
 
-async function abrirCadastro(modo) {
-  cadastro = { modo, casa: null, casas: [] };
+async function abrirCadastro() {
+  cadastro = { casa: null, casas: [] };
   mostrar("tela-cadastro");
   $("cadastro-conteudo").innerHTML =
     `<h2>Cadastrar minha casa</h2><p class="sub">Carregando as casas…</p>`;
@@ -854,14 +1029,14 @@ async function abrirCadastro(modo) {
 }
 
 function desenharCadastro() {
-  const adicional = cadastro.modo === "adicional";
-  const selecionavel = c => adicional ? c.status === "ocupada" : c.status === "livre";
+  const selecionavel = c => c.status === "livre";
   $("cadastro-conteudo").innerHTML = `
-    <h2>${adicional ? "Entrar como morador" : "Cadastrar minha casa"}</h2>
-    <p class="sub">${adicional
-      ? "Sua casa já está cadastrada. Escolha a casa e cadastre-se como morador adicional — o administrador libera seu acesso."
-      : "Escolha sua casa (as já cadastradas ficam opacas), preencha seus dados e crie seu login e senha. O administrador libera seu acesso depois."}</p>
-    <label>${adicional ? "Sua casa" : "Escolha sua casa"}</label>
+    <h2>Cadastrar minha casa</h2>
+    <p class="sub">Este cadastro é <strong>só para a responsável pelo contrato</strong> da casa
+    (uma conta de acesso por casa). Escolha sua casa — as já cadastradas ficam opacas —,
+    preencha seus dados e crie seu login e senha. O administrador libera seu acesso depois,
+    e aí você cadastra os demais moradores dentro do app.</p>
+    <label>Escolha sua casa</label>
     <div class="seletor" id="cad-seletor">${cadastro.casas.map(c =>
       `<button data-cad-casa="${c.numero}" ${selecionavel(c) ? "" : "disabled"}
         title="${c.status === "ocupada" ? "Casa já cadastrada" :
@@ -871,20 +1046,16 @@ function desenharCadastro() {
     <p class="sub" id="cad-casa-escolhida" style="margin-top:8px">
       ${cadastro.casa ? "Casa escolhida: <strong>" + cadastro.casa + "</strong>"
         : "Toque no número da sua casa."}</p>
-    ${adicional
-      ? `<p class="sub">Sua casa ainda não aparece como cadastrada?
-           <a href="#" id="cad-trocar-modo">Cadastrar minha casa</a></p>`
-      : `<p class="sub">Minha casa já está cadastrada, quero entrar como morador:
-           <a href="#" id="cad-trocar-modo">clique aqui</a></p>`}
+    <p class="sub">Sua casa já aparece opaca (cadastrada)? Então a responsável já tem acesso —
+    fale com ela ou com o administrador.</p>
     <div class="grid">
-      <label>Nome completo <input id="cad-nome" autocomplete="name"></label>
+      <label>Seu nome completo (responsável pelo contrato) <input id="cad-nome" autocomplete="name"></label>
       <label>Telefone <input id="cad-telefone" inputmode="tel" placeholder="(19) 99999-9999"></label>
     </div>
     <div class="grid">
       <label>Data de nascimento <input id="cad-nasc" type="date"></label>
-      <label>Você é o responsável pelo contrato de locação?
-        <select id="cad-resp"><option value="nao">Não</option>
-        <option value="sim">Sim</option></select></label>
+      <label>E-mail (para acesso e recuperação de senha)
+        <input id="cad-email" type="email" autocomplete="email" placeholder="voce@exemplo.com"></label>
     </div>
     <h3>Carros da casa (opcional)</h3>
     <div id="cad-carros"></div>
@@ -900,13 +1071,19 @@ function desenharCadastro() {
     <div class="item" style="background:#fdf8ec">
       <div class="titulo">🔒 Privacidade e LGPD</div>
       <div style="font-size:14.5px">
+        <p><strong>Quem se cadastra:</strong> somente a responsável pelo contrato da casa
+        (uma conta de acesso por casa). Depois da liberação, é ela quem cadastra os
+        demais moradores da casa dentro do aplicativo — e declara ter autorização
+        deles para informar nome, telefone e data de nascimento. Os demais moradores
+        não têm login.</p>
         <p><strong>Quais dados coletamos:</strong> nome, telefone, data de nascimento,
-        número da casa, carros (placa, modelo e cor) e o login que você criar.</p>
+        e-mail, número da casa, carros (placa, modelo e cor) e o login que você criar.</p>
         <p><strong>Para que servem:</strong> organizar e facilitar a comunicação interna
         do nosso condomínio, que não tem síndico — identificar moradores e veículos,
-        publicar avisos no mural e registrar ocorrências.</p>
+        publicar avisos no mural e registrar ocorrências. O <strong>e-mail</strong> serve
+        para acesso e recuperação de senha ("esqueci a senha").</p>
         <p><strong>Quem acessa:</strong> o administrador do aplicativo (Davi) e, dentro
-        do app, os moradores logados veem o mural e as informações importantes.
+        do app, as responsáveis logadas veem o mural e as informações importantes.
         Os dados pessoais da sua casa só são vistos por você e pelo administrador.</p>
         <p><strong>Participação voluntária:</strong> ninguém é obrigado a se cadastrar.
         Seus dados <strong>não são vendidos nem compartilhados com terceiros para
@@ -918,7 +1095,9 @@ function desenharCadastro() {
       </div>
     </div>
     <label class="check"><input id="cad-lgpd" type="checkbox">
-      Li e estou de acordo com o uso dos meus dados conforme as orientações acima (LGPD).</label>
+      Li e estou de acordo com o uso dos meus dados conforme as orientações acima (LGPD).
+      Declaro que sou a responsável pelo contrato desta casa e que, ao cadastrar os demais
+      moradores, terei autorização deles.</label>
     <p class="erro" id="cad-erro"></p>
     <button class="btn" id="cad-enviar">Enviar cadastro</button>
     <button class="btn btn-sec" onclick="mostrar('tela-login')">Voltar</button>`;
@@ -931,10 +1110,6 @@ function desenharCadastro() {
       $("cad-casa-escolhida").innerHTML =
         "Casa escolhida: <strong>" + cadastro.casa + "</strong>";
     };
-  $("cad-trocar-modo").onclick = e => {
-    e.preventDefault();
-    abrirCadastro(adicional ? "casa" : "adicional");
-  };
   const linhaCarro = () => {
     const div = document.createElement("div");
     div.className = "grid cad-carro";
@@ -957,6 +1132,11 @@ async function enviarCadastro() {
   if (!cadastro.casa) { erro("Escolha sua casa tocando no número dela."); return; }
   const nome = $("cad-nome").value.trim();
   if (nome.length < 2) { erro("Informe seu nome completo."); return; }
+  const email = $("cad-email").value.trim().toLowerCase();
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
+    erro("Informe um e-mail válido — ele é necessário para acesso e recuperação de senha.");
+    return;
+  }
   const login = $("cad-login").value.trim().toLowerCase();
   if (!/^[a-z0-9._-]{3,30}$/.test(login) || login === "admin") {
     erro("Login inválido: use de 3 a 30 letras minúsculas, números, ponto, hífen ou underline, sem espaços.");
@@ -983,10 +1163,10 @@ async function enviarCadastro() {
   btn.disabled = true; btn.textContent = "Enviando…";
   try {
     await rpc("ct_autocadastro", {
-      p_casa: cadastro.casa, p_modo: cadastro.modo, p_nome: nome,
+      p_casa: cadastro.casa, p_nome: nome,
       p_telefone: $("cad-telefone").value,
       p_data_nascimento: $("cad-nasc").value || null,
-      p_responsavel: $("cad-resp").value === "sim",
+      p_email: email,
       p_login: login, p_senha: senha, p_veiculos: veiculos,
       p_aceite_lgpd: true });
     $("cadastro-conteudo").innerHTML = `
@@ -994,23 +1174,24 @@ async function enviarCadastro() {
       <p>Seu cadastro da <strong>casa ${cadastro.casa}</strong> foi enviado e está
       <strong>aguardando liberação do administrador</strong>.</p>
       <p class="sub">Assim que ele liberar, entre nesta mesma página com o login
-      <strong>${esc(login)}</strong> e a senha que você criou.</p>
+      <strong>${esc(login)}</strong> e a senha que você criou — e cadastre os demais
+      moradores da sua casa dentro do app.</p>
       <button class="btn" onclick="mostrar('tela-login')">Voltar para entrar</button>`;
   } catch (e) {
     btn.disabled = false; btn.textContent = "Enviar cadastro";
     const m = String(e.message || e);
-    erro(m.includes("login ja existe")
+    erro(m.includes("email ja existe")
+        ? "Esse e-mail já está cadastrado. Use outro e-mail ou entre com seu login."
+      : m.includes("email invalido")
+        ? "Informe um e-mail válido."
+      : m.includes("login ja existe")
         ? "Esse login já está em uso. Escolha outro login."
       : m.includes("login invalido")
         ? "Login inválido: use letras minúsculas, números, ponto, hífen ou underline, sem espaços."
       : m.includes("casa ja cadastrada")
-        ? "Essa casa já está cadastrada. Use a opção \"minha casa já está cadastrada, quero entrar como morador\"."
+        ? "Essa casa já está cadastrada — só a responsável pelo contrato tem acesso. Se é você e esqueceu a senha, use \"Esqueci a senha\" na tela de entrada."
       : m.includes("aguardando liberacao")
         ? "Essa casa já tem um cadastro aguardando liberação do administrador."
-      : m.includes("casa ainda nao cadastrada")
-        ? "Essa casa ainda não está cadastrada. Volte e use \"Cadastrar minha casa\"."
-      : m.includes("casa ja tem responsavel")
-        ? "Essa casa já tem um responsável pelo contrato cadastrado. Marque \"Não\" ou fale com o administrador."
       : m.includes("placa ja cadastrada")
         ? "Uma das placas já está cadastrada nessa casa. Confira os carros."
       : m.includes("aceite lgpd")
@@ -1026,13 +1207,19 @@ async function enviarCadastro() {
 const HTML_LGPD = `<div class="item" style="background:#fdf8ec">
       <div class="titulo">🔒 Privacidade e LGPD</div>
       <div style="font-size:14.5px">
+        <p><strong>Quem se cadastra:</strong> somente a responsável pelo contrato da casa
+        (uma conta de acesso por casa). Depois da liberação, é ela quem cadastra os
+        demais moradores da casa dentro do aplicativo — e declara ter autorização
+        deles para informar nome, telefone e data de nascimento. Os demais moradores
+        não têm login.</p>
         <p><strong>Quais dados coletamos:</strong> nome, telefone, data de nascimento,
-        número da casa, carros (placa, modelo e cor) e o login que você criar.</p>
+        e-mail, número da casa, carros (placa, modelo e cor) e o login que você criar.</p>
         <p><strong>Para que servem:</strong> organizar e facilitar a comunicação interna
         do nosso condomínio, que não tem síndico — identificar moradores e veículos,
-        publicar avisos no mural e registrar ocorrências.</p>
+        publicar avisos no mural e registrar ocorrências. O <strong>e-mail</strong> serve
+        para acesso e recuperação de senha ("esqueci a senha").</p>
         <p><strong>Quem acessa:</strong> o administrador do aplicativo (Davi) e, dentro
-        do app, os moradores logados veem o mural e as informações importantes.
+        do app, as responsáveis logadas veem o mural e as informações importantes.
         Os dados pessoais da sua casa só são vistos por você e pelo administrador.</p>
         <p><strong>Participação voluntária:</strong> ninguém é obrigado a se cadastrar.
         Seus dados <strong>não são vendidos nem compartilhados com terceiros para

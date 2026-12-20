@@ -1,6 +1,6 @@
 # Condomínio Tropical
 
-App de administração de moradores do condomínio: 34 casas alugadas,
+App de administração de moradores do condomínio: 37 casas alugadas,
 moradores agrupados por casa (nome, telefone, data de nascimento com idade
 calculada, responsável pelo contrato de locação), carros por casa
 (placa, modelo e cor), mural de avisos (validade de 1, 3, 7 ou 30 dias,
@@ -13,41 +13,68 @@ atualizações).
   (projeto `condominio-tropical`, dentro da organização YCC por decisão
   do Davi para manter o plano free; banco, chaves e permissões próprios,
   sem mistura com os dados da Ceia/igreja).
-- **Autocadastro pelo link**: o Davi não distribui login para ninguém.
-  A pessoa abre o link, toca em "Sou morador, quero me cadastrar",
-  escolhe a casa no seletor das 34 (casas já cadastradas ficam opacas e
-  não selecionáveis; casa com cadastro aguardando liberação também fica
-  opaca), preenche nome, telefone, data de nascimento, se é responsável
-  pelo contrato, carros (placa/modelo/cor, opcionais, até 5) e cria o
-  próprio login e senha. O cadastro entra **pendente** e a pessoa só
-  acessa depois que o administrador aprova no dashboard, na seção
-  "Cadastros aguardando liberação" (aprovar libera conta, carros e a
-  casa; recusar apaga o cadastro pendente e libera a casa).
-- **Morador adicional**: se a casa já está cadastrada, ela continua
-  opaca no seletor principal, mas existe a opção secundária "minha casa
-  já está cadastrada, quero entrar como morador", que permite escolher a
-  casa ocupada e cadastrar-se como morador adicional — também pendente
-  de aprovação do administrador.
-- Login único por pessoa, validado (duplicado recebe mensagem amigável).
+- **Autocadastro pelo link — só a responsável pelo contrato**: o Davi
+  não distribui login para ninguém e há **uma conta de acesso por casa**.
+  A responsável abre o link, toca em "Sou responsável pelo contrato da
+  minha casa", escolhe a casa no seletor das 37 (casas já cadastradas
+  ficam opacas e não selecionáveis, ponto final; casa com cadastro
+  aguardando liberação também fica opaca), preenche nome, telefone, data
+  de nascimento, **e-mail obrigatório** (validado e único por conta),
+  carros (placa/modelo/cor, opcionais, até 5) e cria o próprio login e
+  senha. Ela é automaticamente a responsável pelo contrato — não há
+  pergunta sim/não nem autocadastro de morador adicional. O cadastro
+  entra **pendente** e ela só acessa depois que o administrador aprova
+  no dashboard, na seção "Cadastros aguardando liberação" (aprovar
+  libera conta, carros e a casa; recusar apaga o cadastro pendente e
+  libera a casa).
+- **Demais moradores**: depois de aprovada e logada, a responsável
+  cadastra os demais moradores da casa dentro do app (nome, telefone,
+  data de nascimento — **sem login/senha**, são só registros da casa),
+  podendo editar/excluir, e gerencia os carros da casa. Ao cadastrar
+  outro morador, a tela mostra o lembrete LGPD de que ela só deve
+  informar dados de moradores da casa, com autorização deles.
+- Login único por casa, validado (duplicado recebe mensagem amigável).
   Quem se autocadastra já define a própria senha (sem troca forçada) e,
   ao tentar entrar antes da liberação, vê o aviso de que o cadastro
   aguarda o administrador.
-- **Privacidade e LGPD**: antes de concluir o autocadastro, a pessoa lê
-  o bloco "Privacidade e LGPD" (dados coletados, finalidade, quem
-  acessa, participação voluntária, não venda/compartilhamento para
-  publicidade, direitos de acessar/corrigir/excluir e encerrar a
-  participação falando com o administrador) e precisa marcar o "de
-  acordo" — sem marcar, o cadastro não conclui. O aceite fica registrado
+- **Esqueci a senha**: na tela de entrada, a responsável informa o
+  e-mail e recebe um link de redefinição (token com hash no banco,
+  validade de 1 hora, uso único). A resposta é sempre genérica — "se o
+  e-mail estiver cadastrado, enviamos as instruções" — sem revelar se o
+  e-mail existe. O envio é feito pela Edge Function
+  `supabase/functions/redefinir-senha` (código neste repo): ela usa a
+  `service_role` só dentro do Supabase para obter o token (RPC
+  `ct_criar_token_redefinicao`, grant só `service_role`) e dispara o
+  e-mail pelo Resend. **Para ativar o envio de verdade** falta (ver
+  `PUBLICACAO.md`): publicar a função, criar conta/chave no Resend com
+  domínio remetente verificado e gravar os segredos `RESEND_API_KEY` e
+  `EMAIL_FROM`. **Alternativa imediata, já funcionando**: no dashboard,
+  o administrador clica em "Gerar código de redefinição" na casa da
+  moradora e passa o código (validade 24h, uso único); ela cria a nova
+  senha na tela de entrada, em "Esqueci a senha" → "clique aqui".
+- **Privacidade e LGPD**: antes de concluir o autocadastro, a
+  responsável lê o bloco "Privacidade e LGPD" (só ela se cadastra e
+  cadastra os demais moradores declarando ter autorização deles; dados
+  coletados incluindo o e-mail, com finalidade de acesso e recuperação
+  de senha; quem acessa; participação voluntária; não
+  venda/compartilhamento para publicidade; direitos de
+  acessar/corrigir/excluir e encerrar a participação falando com o
+  administrador) e precisa marcar o "de acordo" — que cobre também a
+  declaração de ser a responsável pelo contrato e de ter autorização
+  dos demais moradores. Sem marcar, o cadastro não conclui. O aceite fica registrado
   no banco em `aceite_lgpd_em` (data/hora) e aparece para o admin na
   lista de pendentes. Cadastros criados pelo administrador têm
   `aceite_lgpd_em` nulo e `origem = 'admin'` (autocadastro:
   `origem = 'autocadastro'`). O mesmo texto resumido fica acessível
   depois do login pelo link "Privacidade e LGPD" no rodapé.
-- Cadastro criado pelo admin no dashboard: senha inicial
-  `TROPICAL-MUDAR` com troca obrigatória no primeiro acesso; a conta só
-  funciona depois que o administrador ativa o morador.
-- Morador enxerga só a própria casa (mural e informações importantes são
-  de todos os logados); o dashboard completo é exclusivo do
+- Cadastro criado pelo admin no dashboard: login/e-mail só para a
+  responsável pelo contrato (senha inicial `TROPICAL-MUDAR` com troca
+  obrigatória no primeiro acesso; a conta só funciona depois que o
+  administrador ativa); demais moradores criados pelo admin também são
+  registros sem login.
+- A responsável enxerga só a própria casa (mural e informações
+  importantes são de todas as logadas); o dashboard completo é
+  exclusivo do
   administrador Davi (login `admin`, senha definida por ele na primeira
   abertura).
 - Nenhuma tabela é acessível direto pelo público: tudo passa por funções

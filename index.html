@@ -480,7 +480,7 @@ function desenharCasas() {
           login: <strong>${esc(m.login || "—")}</strong>${m.email ? " · ✉️ " + esc(m.email) : ""} ·
           enviado em ${fmtQuando(m.criado_em)}${m.aceite_lgpd_em
             ? " · aceite LGPD em " + fmtQuando(m.aceite_lgpd_em) : ""}</div>
-        ${m.veiculos.length ? `<div class="meta">Carro(s): ${m.veiculos.map(v =>
+        ${m.veiculos.length ? `<div class="meta">Veículo(s): ${m.veiculos.map(v =>
           esc(fmtPlaca(v.placa)) + " (" + esc(v.modelo) + ", " + esc(v.cor) + ")").join(" · ")}</div>` : ""}
         <div class="acoes">
           <button class="btn btn-mini" data-aprovar="${m.id}">Aprovar e liberar</button>
@@ -493,7 +493,7 @@ function desenharCasas() {
     <h2>Dashboard · 37 casas</h2>
     <p class="sub">${cadastradas} de 37 casas cadastradas ·
       ${painel.casas.reduce((n, c) => n + c.moradores.filter(m => !m.pendente).length, 0)} moradores ·
-      ${painel.casas.reduce((n, c) => n + c.veiculos.filter(v => !v.pendente).length, 0)} carros</p>
+      ${painel.casas.reduce((n, c) => n + c.veiculos.filter(v => !v.pendente).length, 0)} veículos</p>
     <input class="busca" id="busca" type="search"
       placeholder="Buscar por morador, telefone ou placa…">
     <button class="btn" id="btn-cadastrar-casa">Cadastrar casa</button>
@@ -510,7 +510,7 @@ function desenharCasas() {
       const resp = c.moradores.find(m => m.responsavel_contrato);
       return `<button class="casa" data-casa="${c.numero}">
         <div class="num">Casa ${c.numero}</div>
-        <div class="det">${c.moradores.length} morador(es) · ${c.veiculos.length} carro(s)</div>
+        <div class="det">${c.moradores.length} morador(es) · ${c.veiculos.length} veículo(s)</div>
         <div class="det">${resp ? "Contrato: " + esc(resp.nome) : "Sem responsável pelo contrato"}</div>
         <span class="selo ${c.cadastrada ? "" : "livre"}">${c.cadastrada ? "Cadastrada" : "Livre"}</span>
       </button>`;
@@ -587,17 +587,17 @@ function htmlCasa(casa, admin) {
         <button class="btn btn-sec btn-mini" data-editar-veiculo="${v.id}">Editar</button>
         <button class="btn btn-perigo btn-mini" data-excluir-veiculo="${v.id}">Excluir</button>
       </div>
-    </div>`).join("") || `<p class="sub">Nenhum carro cadastrado.</p>`;
+    </div>`).join("") || `<p class="sub">Nenhum veículo cadastrado.</p>`;
   return `
     <h2 style="margin-top:14px">Casa ${casa.numero}
       ${admin ? `<span class="selo ${casa.cadastrada ? "" : "livre"}">${casa.cadastrada ? "Cadastrada" : "Livre"}</span>` : ""}</h2>
     <h3>Moradores</h3>
     ${admin ? "" : `<p class="sub">Você é a responsável pelo contrato e a única com acesso da casa.
-      Cadastre aqui os demais moradores (eles não têm login) e os carros da casa.</p>`}
+      Cadastre aqui os demais moradores (eles não têm login) e os veículos da casa.</p>`}
     ${moradores}
     <button class="btn" id="btn-novo-morador">Adicionar morador</button>
-    <h3>Carros</h3>${veiculos}
-    <button class="btn" id="btn-novo-veiculo">Adicionar carro</button>`;
+    <h3>Veículos</h3>${veiculos}
+    <button class="btn" id="btn-novo-veiculo">Adicionar veículo</button>`;
 }
 
 function ligarCasa(casa) {
@@ -655,9 +655,9 @@ function ligarCasa(casa) {
   for (const b of document.querySelectorAll("[data-excluir-veiculo]"))
     b.onclick = async () => {
       const v = casa.veiculos.find(x => x.id === b.dataset.excluirVeiculo);
-      if (!confirm("Excluir o carro " + fmtPlaca(v.placa) + "?")) return;
+      if (!confirm("Excluir o veículo " + fmtPlaca(v.placa) + "?")) return;
       try { await rpc("ct_excluir_veiculo", { p_token: token, p_id: v.id });
-        await recarregar("Carro excluído.");
+        await recarregar("Veículo excluído.");
       } catch (e) { erroApp(e); }
     };
 }
@@ -751,7 +751,7 @@ function formMoradorCasa(casa, m) {
 }
 
 function formVeiculo(casa, v) {
-  abrirModal(`<h2>${v ? "Editar carro" : "Novo carro"} · Casa ${casa.numero}</h2>
+  abrirModal(`<h2>${v ? "Editar veículo" : "Novo veículo"} · Casa ${casa.numero}</h2>
     <label>Placa <input id="fv-placa" autocapitalize="characters" placeholder="ABC1D23"
       value="${esc(v ? fmtPlaca(v.placa) : "")}"></label>
     <div class="grid">
@@ -767,7 +767,7 @@ function formVeiculo(casa, v) {
           p_token: token, p_id: v?.id || null, p_casa: casa.numero,
           p_placa: $("fv-placa").value, p_modelo: $("fv-modelo").value,
           p_cor: $("fv-cor").value });
-        fecharModal(); await recarregar("Carro salvo.");
+        fecharModal(); await recarregar("Veículo salvo.");
       } catch (e) { $("fv-erro").textContent = "Não deu certo: " + e.message; }
     };
   });
@@ -1057,9 +1057,9 @@ function desenharCadastro() {
       <label>E-mail (para acesso e recuperação de senha)
         <input id="cad-email" type="email" autocomplete="email" placeholder="voce@exemplo.com"></label>
     </div>
-    <h3>Carros da casa (opcional)</h3>
+    <h3>Veículos da casa (opcional)</h3>
     <div id="cad-carros"></div>
-    <button class="btn btn-sec btn-mini" id="cad-add-carro" type="button">+ Adicionar carro</button>
+    <button class="btn btn-sec btn-mini" id="cad-add-carro" type="button">+ Adicionar veículo</button>
     <h3>Seu acesso</h3>
     <div class="grid">
       <label>Crie seu login <input id="cad-login" autocapitalize="none"
@@ -1077,7 +1077,7 @@ function desenharCadastro() {
         deles para informar nome, telefone e data de nascimento. Os demais moradores
         não têm login.</p>
         <p><strong>Quais dados coletamos:</strong> nome, telefone, data de nascimento,
-        e-mail, número da casa, carros (placa, modelo e cor) e o login que você criar.</p>
+        e-mail, número da casa, veículos (placa, modelo e cor) e o login que você criar.</p>
         <p><strong>Para que servem:</strong> organizar e facilitar a comunicação interna
         do nosso condomínio, que não tem síndico — identificar moradores e veículos,
         publicar avisos no mural e registrar ocorrências. O <strong>e-mail</strong> serve
@@ -1152,7 +1152,7 @@ async function enviarCadastro() {
   })).filter(v => v.placa || v.modelo || v.cor);
   for (const v of veiculos)
     if (!v.placa || !v.modelo || !v.cor) {
-      erro("Carro incompleto: preencha placa, modelo e cor — ou apague a linha do carro.");
+      erro("Veículo incompleto: preencha placa, modelo e cor — ou apague a linha do veículo.");
       return;
     }
   if (!$("cad-lgpd").checked) {
@@ -1193,11 +1193,11 @@ async function enviarCadastro() {
       : m.includes("aguardando liberacao")
         ? "Essa casa já tem um cadastro aguardando liberação do administrador."
       : m.includes("placa ja cadastrada")
-        ? "Uma das placas já está cadastrada nessa casa. Confira os carros."
+        ? "Uma das placas já está cadastrada nessa casa. Confira os veículos."
       : m.includes("aceite lgpd")
         ? "Para concluir, marque que você leu e está de acordo com as orientações de privacidade (LGPD)."
       : m.includes("veiculo incompleto")
-        ? "Carro incompleto: preencha placa, modelo e cor."
+        ? "Veículo incompleto: preencha placa, modelo e cor."
       : "Não deu certo: " + m);
   }
 }
@@ -1213,7 +1213,7 @@ const HTML_LGPD = `<div class="item" style="background:#fdf8ec">
         deles para informar nome, telefone e data de nascimento. Os demais moradores
         não têm login.</p>
         <p><strong>Quais dados coletamos:</strong> nome, telefone, data de nascimento,
-        e-mail, número da casa, carros (placa, modelo e cor) e o login que você criar.</p>
+        e-mail, número da casa, veículos (placa, modelo e cor) e o login que você criar.</p>
         <p><strong>Para que servem:</strong> organizar e facilitar a comunicação interna
         do nosso condomínio, que não tem síndico — identificar moradores e veículos,
         publicar avisos no mural e registrar ocorrências. O <strong>e-mail</strong> serve

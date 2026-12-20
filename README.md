@@ -2,7 +2,7 @@
 
 App de administração de moradores do condomínio: 37 casas alugadas,
 moradores agrupados por casa (nome, telefone, data de nascimento com idade
-calculada, responsável pelo contrato de locação), carros por casa
+calculada, responsável pelo contrato de locação), veículos por casa
 (placa, modelo e cor), mural de avisos (validade de 1, 3, 7 ou 30 dias,
 remoção automática ao expirar, comentários), informações importantes e
 ocorrências (tipo, descrição, ação, responsável, status e histórico de
@@ -20,17 +20,17 @@ atualizações).
   ficam opacas e não selecionáveis, ponto final; casa com cadastro
   aguardando liberação também fica opaca), preenche nome, telefone, data
   de nascimento, **e-mail obrigatório** (validado e único por conta),
-  carros (placa/modelo/cor, opcionais, até 5) e cria o próprio login e
+  veículos (placa/modelo/cor, opcionais, até 5) e cria o próprio login e
   senha. Ela é automaticamente a responsável pelo contrato — não há
   pergunta sim/não nem autocadastro de morador adicional. O cadastro
   entra **pendente** e ela só acessa depois que o administrador aprova
   no dashboard, na seção "Cadastros aguardando liberação" (aprovar
-  libera conta, carros e a casa; recusar apaga o cadastro pendente e
+  libera conta, veículos e a casa; recusar apaga o cadastro pendente e
   libera a casa).
 - **Demais moradores**: depois de aprovada e logada, a responsável
   cadastra os demais moradores da casa dentro do app (nome, telefone,
   data de nascimento — **sem login/senha**, são só registros da casa),
-  podendo editar/excluir, e gerencia os carros da casa. Ao cadastrar
+  podendo editar/excluir, e gerencia os veículos da casa. Ao cadastrar
   outro morador, a tela mostra o lembrete LGPD de que ela só deve
   informar dados de moradores da casa, com autorização deles.
 - Login único por casa, validado (duplicado recebe mensagem amigável).

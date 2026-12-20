@@ -81,8 +81,11 @@ atualizações).
   abertura).
 - Nenhuma tabela é acessível direto pelo público: tudo passa por funções
   RPC `security definer` com autorização interna (ver `schema.sql`).
-  No front vai só a chave pública (anon) do Supabase; a `service_role`
-  nunca vai para a página nem para o repositório.
+  No front vai só a chave pública (publishable) do Supabase; a
+  `service_role` nunca vai para a página nem para o repositório.
+  (Correção em 2026-12-20: a chave embutida na página estava errada —
+  não era a chave atual do projeto — e o app não carregava as casas;
+  foi substituída pela chave publishable atual do projeto.)
 
 ## Instalar no celular (texto pronto para o WhatsApp)
 
@@ -104,7 +107,6 @@ inicial, em "Instale no celular".
 
 `icon.svg` (publicado, favicon), `icon-192.png` e `icon-512.png`
 (gerados e válidos, referenciados no `index.html` como favicon/
-apple-touch-icon e no `manifest.json`). A integração do GitHub usada
-pela publicação só envia arquivos de texto, então os dois PNGs precisam
-ser enviados uma única vez pela página do repo (Add file → Upload
-files) para a instalação como app ficar completa no Android/iPhone.
+apple-touch-icon e no `manifest.json`). Os dois PNGs foram enviados ao
+GitHub e confirmados abrindo no link público em 2026-12-20, então a
+instalação como app mostra a casinha tropical na tela inicial.

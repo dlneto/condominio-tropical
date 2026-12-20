@@ -69,6 +69,17 @@ atualizações).
   `aceite_lgpd_em` nulo e `origem = 'admin'` (autocadastro:
   `origem = 'autocadastro'`). O mesmo texto resumido fica acessível
   depois do login pelo link "Privacidade e LGPD" no rodapé.
+- **Resetar casa** (pedido do Davi em 2026-12-20): no dashboard, ao
+  abrir uma casa cadastrada/ocupada ou com cadastro pendente, o
+  administrador vê o botão "Resetar casa". A confirmação exige digitar
+  o número da casa e avisa que a exclusão é definitiva: apaga moradores
+  (responsável, demais moradores e cadastro pendente), veículos,
+  acesso/login da responsável, sessões e códigos/tokens de redefinição,
+  e a casa volta a ficar livre para novo cadastro. Avisos do Mural,
+  comentários e ocorrências são mantidos como histórico do condomínio
+  (o vínculo com o autor é anulado; nome e casa já ficam gravados no
+  aviso/comentário). A RPC é `ct_resetar_casa(p_token, p_casa)`, só
+  admin, idempotente para casa já livre. Moradora comum não vê o botão.
 - Cadastro criado pelo admin no dashboard: login/e-mail só para a
   responsável pelo contrato (senha inicial `TROPICAL-MUDAR` com troca
   obrigatória no primeiro acesso; a conta só funciona depois que o

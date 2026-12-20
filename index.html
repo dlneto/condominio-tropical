@@ -33,6 +33,9 @@ textarea{min-height:84px;resize:vertical}
 .btn-sec{background:transparent;color:var(--verde);border:1.5px solid var(--verde)}
 .btn-mini{padding:6px 14px;font-size:13.5px;margin-top:0}
 .btn-perigo{background:transparent;color:var(--alerta);border:1.5px solid var(--alerta)}
+.btn-perigo:hover{background:#fdf3f2}
+.zona-perigo{border-color:#e8b4b0;background:#fdf3f2;margin-top:22px}
+.zona-perigo h3{color:var(--alerta);margin-top:0}
 .erro{color:var(--alerta);font-weight:600;font-size:14.5px;margin-top:12px;min-height:1.2em}
 .ok{color:var(--verde2);font-weight:600;font-size:14.5px;margin-top:12px;min-height:1.2em}
 .oculto{display:none!important}
@@ -576,7 +579,16 @@ function htmlCasa(casa, admin) {
     ${moradores}
     <button class="btn" id="btn-novo-morador">Adicionar morador</button>
     <h3>Veículos</h3>${veiculos}
-    <button class="btn" id="btn-novo-veiculo">Adicionar veículo</button>`;
+    <button class="btn" id="btn-novo-veiculo">Adicionar veículo</button>
+    ${admin && (casa.cadastrada || casa.moradores.length || casa.veiculos.length) ? `
+    <div class="item zona-perigo">
+      <h3>Resetar casa</h3>
+      <p class="sub" style="margin-bottom:0">Apaga <strong>definitivamente</strong> os moradores,
+      os veículos e o acesso (login) da responsável, e a casa volta a ficar livre
+      para um novo cadastro. Avisos do Mural, comentários e ocorrências são mantidos
+      como histórico do condomínio.</p>
+      <button class="btn btn-perigo" id="btn-resetar-casa">Resetar casa ${casa.numero}</button>
+    </div>` : ""}`;
 }
 
 function ligarCasa(casa) {
@@ -627,6 +639,8 @@ function ligarCasa(casa) {
         await recarregar("Morador excluído.");
       } catch (e) { erroApp(e); }
     };
+  if (admin && $("btn-resetar-casa"))
+    $("btn-resetar-casa").onclick = () => formResetarCasa(casa);
   if ($("btn-novo-veiculo"))
     $("btn-novo-veiculo").onclick = () => formVeiculo(casa, null);
   for (const b of document.querySelectorAll("[data-editar-veiculo]"))
@@ -639,6 +653,54 @@ function ligarCasa(casa) {
         await recarregar("Veículo excluído.");
       } catch (e) { erroApp(e); }
     };
+}
+
+function formResetarCasa(casa) {
+  const pendentes = casa.moradores.filter(m => m.pendente).length;
+  abrirModal(`<h2>Resetar a casa ${casa.numero}?</h2>
+    <p><strong>Atenção: esta ação é definitiva e não tem desfazer.</strong></p>
+    <p>Serão apagados todos os moradores desta casa (${casa.moradores.length}${
+      pendentes ? ", incluindo " + pendentes + " cadastro(s) aguardando liberação" : ""}),
+    todos os veículos (${casa.veiculos.length}), o acesso (login) da responsável,
+    as sessões abertas e os códigos de redefinição de senha. A casa ${casa.numero}
+    voltará a ficar <strong>livre para um novo cadastro</strong>.</p>
+    <p class="sub">Avisos do Mural, comentários e ocorrências serão mantidos como
+    histórico do condomínio.</p>
+    <label>Para confirmar, digite o número da casa
+      <input id="reset-numero" inputmode="numeric" autocomplete="off"
+        placeholder="${casa.numero}"></label>
+    <p class="erro" id="reset-erro"></p>
+    <button class="btn btn-perigo" id="reset-confirmar" disabled>
+      Resetar casa ${casa.numero} definitivamente</button>
+    <button class="btn btn-sec" onclick="fecharModal()">Cancelar</button>`, () => {
+    const confirmar = $("reset-confirmar");
+    $("reset-numero").oninput = e => {
+      confirmar.disabled = e.target.value.trim() !== String(casa.numero);
+      $("reset-erro").textContent = "";
+    };
+    $("reset-numero").focus();
+    confirmar.onclick = async () => {
+      confirmar.disabled = true;
+      confirmar.textContent = "Resetando…";
+      try {
+        const r = await rpc("ct_resetar_casa",
+          { p_token: token, p_casa: casa.numero });
+        fecharModal();
+        casaAberta = null;
+        await recarregar(r && r.ja_estava_livre
+          ? "Casa " + casa.numero + " já estava livre para novo cadastro."
+          : "Casa " + casa.numero + " resetada e livre para novo cadastro.");
+      } catch (e) {
+        confirmar.disabled = false;
+        confirmar.textContent = "Resetar casa " + casa.numero + " definitivamente";
+        const m = String(e && e.message || e);
+        $("reset-erro").textContent =
+          m.includes("ct_resetar_casa") || m.includes("Could not find the function")
+            ? "Não deu certo: a função de reset ainda não foi ativada no banco de dados."
+            : "Não deu certo: " + m;
+      }
+    };
+  });
 }
 
 function sugestaoLogin(casa, nome) {

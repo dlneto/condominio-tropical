@@ -37,11 +37,13 @@ atualizações).
   Quem se autocadastra já define a própria senha (sem troca forçada) e,
   ao tentar entrar antes da liberação, vê o aviso de que o cadastro
   aguarda o administrador.
-- **Esqueci a senha**: na tela de entrada, a responsável informa o
-  e-mail e recebe um link de redefinição (token com hash no banco,
-  validade de 1 hora, uso único). A resposta é sempre genérica — "se o
-  e-mail estiver cadastrado, enviamos as instruções" — sem revelar se o
-  e-mail existe. O envio é feito pela Edge Function
+- **Esqueci a senha**: por enquanto a tela de entrada **não promete
+  e-mail** — ela explica que a nova senha é criada com um código gerado
+  pelo administrador (Davi), pedido a ele (ex.: pelo WhatsApp do
+  condomínio), e que o envio automático por e-mail será ativado em
+  breve. O fluxo por link já está montado (token com hash no banco,
+  validade de 1 hora, uso único, `?reset=TOKEN`) para quando o envio
+  for ativado. O envio será feito pela Edge Function
   `supabase/functions/redefinir-senha` (código neste repo): ela usa a
   `service_role` só dentro do Supabase para obter o token (RPC
   `ct_criar_token_redefinicao`, grant só `service_role`) e dispara o
@@ -51,7 +53,7 @@ atualizações).
   `EMAIL_FROM`. **Alternativa imediata, já funcionando**: no dashboard,
   o administrador clica em "Gerar código de redefinição" na casa da
   moradora e passa o código (validade 24h, uso único); ela cria a nova
-  senha na tela de entrada, em "Esqueci a senha" → "clique aqui".
+  senha na tela de entrada, em "Esqueci a senha", preenchendo o código.
 - **Privacidade e LGPD**: antes de concluir o autocadastro, a
   responsável lê o bloco "Privacidade e LGPD" (só ela se cadastra e
   cadastra os demais moradores declarando ter autorização deles; dados

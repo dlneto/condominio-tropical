@@ -109,14 +109,11 @@ footer{text-align:center;color:var(--suave);font-size:13.5px;padding:0 16px 40px
   <p class="erro" id="login-erro"></p>
   <p class="sub"><a href="#" id="link-esqueci">Esqueci a senha</a></p>
   <div id="esqueci-box" class="oculto">
-    <label>Seu e-mail cadastrado
-      <input id="esqueci-email" type="email" autocomplete="email" placeholder="voce@exemplo.com">
-    </label>
-    <button class="btn btn-sec" id="esqueci-btn">Enviar link de redefinição</button>
-    <p class="ok" id="esqueci-ok"></p>
-    <p class="sub">Não chegou? Peça um <strong>código de redefinição</strong> ao administrador
-    e <a href="#" id="link-codigo">clique aqui</a> para criar uma nova senha com o código.</p>
-    <div id="codigo-box" class="oculto">
+    <p class="sub">Por enquanto, a nova senha é criada com um <strong>código gerado
+    pelo administrador (Davi)</strong>. Peça o código a ele — por exemplo, pelo
+    WhatsApp do condomínio — e preencha abaixo. O envio automático do link
+    por e-mail será ativado em breve.</p>
+    <div id="codigo-box">
       <label>Seu login ou e-mail
         <input id="codigo-ident" autocapitalize="none"></label>
       <label>Código do administrador
@@ -314,27 +311,9 @@ $("primeira-btn").onclick = async () => {
 $("link-esqueci").onclick = e => {
   e.preventDefault(); $("esqueci-box").classList.toggle("oculto");
 };
-$("link-codigo").onclick = e => {
-  e.preventDefault(); $("codigo-box").classList.toggle("oculto");
-};
-$("esqueci-btn").onclick = async () => {
-  const email = $("esqueci-email").value.trim();
-  const btn = $("esqueci-btn");
-  btn.disabled = true; btn.textContent = "Enviando…";
-  try {
-    await fetch(SUPABASE_URL + "/functions/v1/redefinir-senha", {
-      method: "POST",
-      headers: { "apikey": SUPABASE_ANON_KEY,
-                 "Authorization": "Bearer " + SUPABASE_ANON_KEY,
-                 "Content-Type": "application/json" },
-      body: JSON.stringify({ email })
-    });
-  } catch (e) { /* resposta genérica mesmo se o envio não estiver ativo */ }
-  btn.disabled = false; btn.textContent = "Enviar link de redefinição";
-  $("esqueci-ok").textContent =
-    "Se o e-mail estiver cadastrado, enviamos as instruções de redefinição. " +
-    "Confira sua caixa de entrada (e o spam). O link vale por 1 hora.";
-};
+// "Esqueci a senha": por enquanto só o código do administrador (o envio
+// automático por e-mail ainda não está ativo). O fluxo ?reset=TOKEN
+// continua funcionando para quando o e-mail for ativado.
 $("codigo-btn").onclick = async () => {
   $("codigo-erro").textContent = ""; $("codigo-ok").textContent = "";
   const n1 = $("codigo-nova").value, n2 = $("codigo-nova2").value;
@@ -363,7 +342,7 @@ $("redefinir-btn").onclick = async () => {
     setTimeout(() => mostrar("tela-login"), 1500);
   } catch (e) {
     $("redefinir-erro").textContent =
-      "Link inválido ou expirado. Volte e peça um novo em \"Esqueci a senha\".";
+      "Link inválido ou expirado. Peça um código de redefinição ao administrador (Davi) e use \"Esqueci a senha\" na tela de entrada.";
   }
 };
 
@@ -624,8 +603,8 @@ function ligarCasa(casa) {
           { p_token: token, p_id: m.id });
         abrirModal(`<h2>Código de redefinição · ${esc(m.nome)}</h2>
           <p class="sub">Passe este código para a moradora (vale 24 horas, uso único).
-          Na tela de entrada, ela toca em "Esqueci a senha" e depois em
-          "clique aqui" para criar a nova senha com o código.</p>
+          Na tela de entrada, ela toca em "Esqueci a senha" e preenche o
+          código para criar a nova senha.</p>
           <p style="font-size:26px;font-weight:700;letter-spacing:2px;text-align:center">${esc(codigo)}</p>
           <button class="btn btn-sec" onclick="fecharModal()">Fechar</button>`);
       } catch (e) { erroApp(e); }

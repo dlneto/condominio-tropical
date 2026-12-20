@@ -386,24 +386,51 @@ $("btn-sair").onclick = async () => {
   mostrar("tela-login");
 };
 
-$("btn-minha-senha").onclick = () => abrirModal(`
-  <h2>Trocar minha senha</h2>
+// Trocar a própria senha. Para o administrador, é a seção "Minha senha
+// de administrador": mínimo de 8 caracteres, confere a senha atual no
+// banco e encerra as outras sessões de admin (RPC própria).
+function abrirTrocarMinhaSenha() {
+  const admin = !!(painel && painel.tipo === "admin");
+  const minimo = admin ? 8 : 6;
+  abrirModal(`
+  <h2>${admin ? "Minha senha de administrador" : "Trocar minha senha"}</h2>
+  ${admin ? `<p class="sub">Troca a senha do login <strong>admin</strong>.
+    As outras sessões de administrador abertas (em outro aparelho, por
+    exemplo) serão encerradas; esta continua valendo.</p>` : ""}
   <label>Senha atual <input id="ms-atual" type="password" autocomplete="current-password"></label>
-  <label>Nova senha <input id="ms-nova" type="password" autocomplete="new-password"></label>
+  <label>Nova senha (mínimo de ${minimo} caracteres) <input id="ms-nova" type="password" autocomplete="new-password"></label>
   <label>Repita a nova senha <input id="ms-nova2" type="password" autocomplete="new-password"></label>
   <p class="erro" id="ms-erro"></p>
-  <button class="btn" id="ms-salvar">Salvar</button>
+  <button class="btn" id="ms-salvar">Salvar nova senha</button>
   <button class="btn btn-sec" onclick="fecharModal()">Cancelar</button>`, () => {
   $("ms-salvar").onclick = async () => {
-    if ($("ms-nova").value.length < 6) { $("ms-erro").textContent = "Use pelo menos 6 caracteres."; return; }
-    if ($("ms-nova").value !== $("ms-nova2").value) { $("ms-erro").textContent = "As senhas não conferem."; return; }
+    if ($("ms-nova").value.length < minimo) {
+      $("ms-erro").textContent = "Use pelo menos " + minimo + " caracteres."; return; }
+    if ($("ms-nova").value !== $("ms-nova2").value) {
+      $("ms-erro").textContent = "As senhas não conferem."; return; }
     try {
-      await rpc("ct_trocar_senha", { p_token: token,
-        p_atual: $("ms-atual").value, p_nova: $("ms-nova").value });
-      fecharModal(); okApp("Senha trocada.");
-    } catch (e) { $("ms-erro").textContent = "Senha atual não confere."; }
+      if (admin) {
+        await rpc("ct_trocar_senha_admin", { p_token: token,
+          p_senha_atual: $("ms-atual").value,
+          p_nova_senha: $("ms-nova").value });
+        fecharModal();
+        okApp("Senha de administrador trocada. Outras sessões de admin foram encerradas.");
+      } else {
+        await rpc("ct_trocar_senha", { p_token: token,
+          p_atual: $("ms-atual").value, p_nova: $("ms-nova").value });
+        fecharModal(); okApp("Senha trocada.");
+      }
+    } catch (e) {
+      const m = String(e && e.message || e);
+      $("ms-erro").textContent =
+        m.includes("ct_trocar_senha_admin") || m.includes("Could not find the function")
+          ? "Não deu certo: esta função ainda não foi ativada no banco de dados."
+          : "Senha atual não confere.";
+    }
   };
-});
+  });
+}
+$("btn-minha-senha").onclick = abrirTrocarMinhaSenha;
 
 // ------------------------------------------------------------ painel
 async function carregarPainel() {
@@ -479,7 +506,18 @@ function desenharCasas() {
     <input class="busca" id="busca" type="search"
       placeholder="Buscar por morador, telefone ou placa…">
     <button class="btn" id="btn-cadastrar-casa">Cadastrar casa</button>
-    <div class="casas" id="grade" style="margin-top:16px"></div>`;
+    <div class="casas" id="grade" style="margin-top:16px"></div>
+    <div class="item" style="margin-top:20px">
+      <h3 style="margin-top:0">🔑 Senhas</h3>
+      <p class="sub"><strong>Minha senha de administrador:</strong> troque a
+      senha do login <strong>admin</strong> quando precisar (pede a senha
+      atual e encerra as outras sessões de administrador).</p>
+      <button class="btn btn-sec" id="btn-senha-admin">Trocar minha senha de administrador</button>
+      <p class="sub" style="margin-bottom:0">Para mexer na senha de uma
+      moradora, abra a casa dela: lá você pode <strong>definir uma nova
+      senha</strong> para ela, gerar um <strong>código de redefinição</strong>
+      ou redefinir para a senha inicial.</p>
+    </div>`;
   const grade = filtro => {
     const f = (filtro || "").toLowerCase().replace(/[^a-z0-9]/g, "");
     $("grade").innerHTML = painel.casas.filter(c => {
@@ -502,6 +540,7 @@ function desenharCasas() {
   };
   grade("");
   $("busca").oninput = e => grade(e.target.value);
+  $("btn-senha-admin").onclick = abrirTrocarMinhaSenha;
   for (const b of document.querySelectorAll("[data-aprovar]"))
     b.onclick = async () => {
       const m = pendentes.find(x => x.id === b.dataset.aprovar);
@@ -551,7 +590,8 @@ function htmlCasa(casa, admin) {
         : `<div class="meta">sem login (registro da casa)</div>`) +
       `<div class="acoes">
         <button class="btn btn-sec btn-mini" data-editar-morador="${m.id}">Editar</button>
-        ${m.login ? `<button class="btn btn-sec btn-mini" data-redefinir="${m.id}">Redefinir senha</button>
+        ${m.login ? `<button class="btn btn-sec btn-mini" data-definir-senha="${m.id}">Definir nova senha</button>
+        <button class="btn btn-sec btn-mini" data-redefinir="${m.id}">Redefinir senha</button>
         <button class="btn btn-sec btn-mini" data-codigo-redefinicao="${m.id}">Gerar código de redefinição</button>` : ""}
         <button class="btn btn-perigo btn-mini" data-excluir-morador="${m.id}">Excluir</button>
       </div>`
@@ -607,6 +647,9 @@ function ligarCasa(casa) {
         await recarregar("Morador excluído.");
       } catch (e) { erroApp(e); }
     };
+  for (const b of document.querySelectorAll("[data-definir-senha]"))
+    b.onclick = () => formDefinirSenhaMoradora(casa,
+      casa.moradores.find(m => m.id === b.dataset.definirSenha));
   for (const b of document.querySelectorAll("[data-codigo-redefinicao]"))
     b.onclick = async () => {
       const m = casa.moradores.find(x => x.id === b.dataset.codigoRedefinicao);
@@ -653,6 +696,60 @@ function ligarCasa(casa) {
         await recarregar("Veículo excluído.");
       } catch (e) { erroApp(e); }
     };
+}
+
+// Admin define uma nova senha para a moradora direto pelo dashboard.
+// A senha definida é temporária: as sessões dela são encerradas e, no
+// próximo acesso, ela é obrigada a trocar por uma senha só dela.
+function formDefinirSenhaMoradora(casa, m) {
+  abrirModal(`<h2>Definir nova senha · ${esc(m.nome)}</h2>
+    <p class="sub">Casa ${casa.numero} · login <strong>${esc(m.login || "—")}</strong>.
+    A senha que você definir aqui passa a valer na hora: as sessões
+    abertas dela serão encerradas e, no próximo acesso, ela terá de
+    trocar por uma senha só dela.</p>
+    <label>Nova senha (mínimo de 8 caracteres)
+      <input id="ds-nova" type="password" autocomplete="new-password"></label>
+    <label>Repita a nova senha
+      <input id="ds-nova2" type="password" autocomplete="new-password"></label>
+    <p class="erro" id="ds-erro"></p>
+    <button class="btn" id="ds-salvar">Salvar nova senha</button>
+    <button class="btn btn-sec" onclick="fecharModal()">Cancelar</button>`, () => {
+    $("ds-salvar").onclick = async () => {
+      const nova = $("ds-nova").value;
+      if (nova.length < 8) {
+        $("ds-erro").textContent = "Use pelo menos 8 caracteres."; return; }
+      if (nova !== $("ds-nova2").value) {
+        $("ds-erro").textContent = "As senhas não conferem."; return; }
+      try {
+        await rpc("ct_definir_senha_morador",
+          { p_token: token, p_id: m.id, p_nova_senha: nova });
+      } catch (e) {
+        const msg = String(e && e.message || e);
+        $("ds-erro").textContent =
+          msg.includes("ct_definir_senha_morador") ||
+          msg.includes("Could not find the function")
+            ? "Não deu certo: esta função ainda não foi ativada no banco de dados."
+            : "Não deu certo: " + msg;
+        return;
+      }
+      // Mostra a senha definida uma única vez, para passar à moradora.
+      abrirModal(`<h2>Senha definida · ${esc(m.nome)}</h2>
+        <p class="sub">Passe estes dados para a moradora (por exemplo, pelo
+        WhatsApp). Esta senha aparece <strong>só agora</strong>: ao fechar,
+        não dá para ver de novo. No primeiro acesso ela terá de trocar
+        por uma senha só dela.</p>
+        <p style="text-align:center">login<br>
+          <strong style="font-size:20px">${esc(m.login || "—")}</strong></p>
+        <p style="text-align:center">nova senha<br>
+          <strong style="font-size:24px;letter-spacing:1px">${esc(nova)}</strong></p>
+        <button class="btn" id="ds-fechar">Fechar</button>`, () => {
+        $("ds-fechar").onclick = async () => {
+          fecharModal();
+          await recarregar("Nova senha de " + m.nome + " definida.");
+        };
+      });
+    };
+  });
 }
 
 function formResetarCasa(casa) {

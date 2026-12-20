@@ -80,6 +80,27 @@ atualizações).
   (o vínculo com o autor é anulado; nome e casa já ficam gravados no
   aviso/comentário). A RPC é `ct_resetar_casa(p_token, p_casa)`, só
   admin, idempotente para casa já livre. Moradora comum não vê o botão.
+- **Modificar senhas pelo dashboard** (pedido do Davi em 2026-12-20):
+  no dashboard do administrador há a seção "🔑 Senhas" com
+  "Trocar minha senha de administrador" — pede a senha atual, nova
+  senha com mínimo de 8 caracteres e confirmação; a RPC
+  `ct_trocar_senha_admin(p_token, p_senha_atual, p_nova_senha)` confere
+  a senha atual no banco, grava novo sal/hash e encerra as outras
+  sessões de admin (a atual continua). Ao abrir a casa de uma
+  moradora com login, o botão "Definir nova senha" permite ao admin
+  digitar uma nova senha para ela (mínimo de 8, com confirmação); a
+  RPC `ct_definir_senha_morador(p_token, p_id, p_nova_senha)` grava
+  novo sal/hash, apaga as sessões e os códigos/tokens de redefinição
+  dela (força novo login) e marca a troca como obrigatória no próximo
+  acesso, porque a senha definida pelo admin é temporária. A tela
+  mostra a senha definida uma única vez, para o admin passar à
+  moradora (ex.: WhatsApp); ela não fica registrada em nenhum lugar
+  visível. O fluxo de código de redefinição e o "Redefinir senha"
+  (volta para `TROPICAL-MUDAR`) continuam funcionando. Moradora comum
+  não vê nenhuma dessas opções. **Para ativar**: executar no SQL
+  Editor do Supabase o trecho das duas funções novas + revoke/grant
+  (ou reexecutar o `schema.sql` inteiro, idempotente); até lá, os
+  botões novos avisam que a função ainda não foi ativada no banco.
 - Cadastro criado pelo admin no dashboard: login/e-mail só para a
   responsável pelo contrato (senha inicial `TROPICAL-MUDAR` com troca
   obrigatória no primeiro acesso; a conta só funciona depois que o

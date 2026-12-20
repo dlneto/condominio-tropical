@@ -70,3 +70,12 @@ Confirme em "Adicionar".
 Pronto: o ícone do Condomínio Tropical fica na tela do celular, igual a
 um aplicativo. Essas instruções também estão na própria página, na tela
 inicial, em "Instale no celular".
+
+## Ícone do app
+
+`icon.svg` (publicado, favicon), `icon-192.png` e `icon-512.png`
+(gerados e válidos, referenciados no `index.html` como favicon/
+apple-touch-icon e no `manifest.json`). A integração do GitHub usada
+pela publicação só envia arquivos de texto, então os dois PNGs precisam
+ser enviados uma única vez pela página do repo (Add file → Upload
+files) para a instalação como app ficar completa no Android/iPhone.

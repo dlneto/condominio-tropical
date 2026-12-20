@@ -54,3 +54,19 @@ atualizações).
   RPC `security definer` com autorização interna (ver `schema.sql`).
   No front vai só a chave pública (anon) do Supabase; a `service_role`
   nunca vai para a página nem para o repositório.
+
+## Instalar no celular (texto pronto para o WhatsApp)
+
+📱 *Salve o aplicativo do condomínio no seu celular:*
+
+*Android (Chrome):* abra o link https://dlneto.github.io/condominio-tropical/
+no Chrome, toque no menu ⋮ (três pontinhos) e escolha "Adicionar à tela
+inicial" ou "Instalar app". Confirme em "Instalar"/"Adicionar".
+
+*iPhone (Safari):* abra o link no Safari, toque no botão Compartilhar
+(quadrado com seta para cima) e escolha "Adicionar à Tela de Início".
+Confirme em "Adicionar".
+
+Pronto: o ícone do Condomínio Tropical fica na tela do celular, igual a
+um aplicativo. Essas instruções também estão na própria página, na tela
+inicial, em "Instale no celular".

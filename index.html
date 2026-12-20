@@ -1,0 +1,1044 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>Condomínio Tropical</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<style>
+:root{--verde:#1d5c46;--verde2:#2e7d5f;--areia:#f6f1e7;--papel:#fffdf8;--linha:#e5dcc9;--tinta:#26302a;--suave:#6b756c;--alerta:#b3261e;--ouro:#b98d4c}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,"Segoe UI",Roboto,"Helvetica Neue",sans-serif;background:var(--areia);color:var(--tinta);line-height:1.5}
+header{background:var(--verde);color:#fff;padding:22px 18px 18px;text-align:center}
+header h1{margin:0;font-size:clamp(24px,5vw,34px);font-weight:700}
+header p{margin:4px 0 0;opacity:.85;font-size:14.5px}
+main{max-width:980px;margin:22px auto 60px;padding:0 14px}
+.card{background:var(--papel);border:1px solid var(--linha);border-radius:16px;padding:22px clamp(16px,4vw,30px);box-shadow:0 8px 28px rgba(29,92,70,.08);margin-bottom:18px}
+h2{margin:0 0 6px;font-size:20px;color:var(--verde)}
+h3{margin:18px 0 8px;font-size:16px;color:var(--verde)}
+.sub{color:var(--suave);font-size:14px;margin:0 0 14px}
+label{display:block;font-size:14px;font-weight:600;margin-top:12px}
+input,select,textarea{width:100%;margin-top:6px;padding:11px 13px;font:inherit;font-size:16px;background:#fff;border:1.5px solid var(--linha);border-radius:10px;outline:none}
+input:focus,select:focus,textarea:focus{border-color:var(--verde2);box-shadow:0 0 0 3px rgba(46,125,95,.15)}
+textarea{min-height:84px;resize:vertical}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:0 16px}
+@media(max-width:620px){.grid{grid-template-columns:1fr}}
+.btn{display:inline-block;background:var(--verde);color:#fff;border:none;font:inherit;font-weight:600;font-size:15px;padding:11px 22px;border-radius:999px;cursor:pointer;margin-top:16px}
+.btn:hover{background:var(--verde2)}
+.btn:disabled{opacity:.55;cursor:wait}
+.btn-sec{background:transparent;color:var(--verde);border:1.5px solid var(--verde)}
+.btn-mini{padding:6px 14px;font-size:13.5px;margin-top:0}
+.btn-perigo{background:transparent;color:var(--alerta);border:1.5px solid var(--alerta)}
+.erro{color:var(--alerta);font-weight:600;font-size:14.5px;margin-top:12px;min-height:1.2em}
+.ok{color:var(--verde2);font-weight:600;font-size:14.5px;margin-top:12px;min-height:1.2em}
+.oculto{display:none!important}
+.topo{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:14px}
+.topo .quem{font-weight:600}
+.abas{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px}
+.aba{background:#fff;border:1.5px solid var(--linha);border-radius:999px;padding:8px 16px;font:inherit;font-weight:600;font-size:14.5px;cursor:pointer;color:var(--tinta)}
+.aba.ativa{background:var(--verde);border-color:var(--verde);color:#fff}
+.casas{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.casa{background:#fff;border:1.5px solid var(--linha);border-radius:14px;padding:14px;text-align:left;font:inherit;cursor:pointer;color:var(--tinta)}
+.casa:hover{border-color:var(--verde2)}
+.casa .num{font-size:20px;font-weight:700;color:var(--verde)}
+.casa .det{font-size:13px;color:var(--suave);margin-top:2px}
+.selo{display:inline-block;font-size:11.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;padding:2px 9px;border-radius:999px;background:#e7f0ea;color:var(--verde);margin-top:8px}
+.selo.livre{background:#f3ead9;color:#8a6d2f}
+.seletor{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:8px;margin-top:10px}
+.seletor button{padding:12px 0;font:inherit;font-weight:700;font-size:16px;background:#fff;border:1.5px solid var(--verde2);border-radius:10px;cursor:pointer;color:var(--verde)}
+.seletor button:disabled{opacity:.35;cursor:not-allowed;border-color:var(--linha);color:var(--suave)}
+.item{border:1px solid var(--linha);border-radius:12px;padding:14px 16px;margin-top:12px;background:#fff}
+.item .titulo{font-weight:700}
+.item .meta{font-size:13.5px;color:var(--suave)}
+.item .acoes{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.fixada{border-color:var(--ouro);background:#fdf8ec}
+.status{font-size:12px;font-weight:700;padding:2px 10px;border-radius:999px;background:#e7f0ea;color:var(--verde)}
+.atualizacoes{margin-top:10px;border-top:1px dashed var(--linha);padding-top:8px}
+.atualizacoes div{font-size:14px;margin-top:6px}
+.check{display:flex;align-items:center;gap:9px;font-weight:500;margin-top:14px}
+.check input{width:18px;height:18px;margin:0;accent-color:var(--verde)}
+.busca{margin-bottom:14px}
+dialog{border:none;border-radius:16px;padding:0;max-width:min(560px,94vw);width:100%;background:var(--papel);color:var(--tinta)}
+dialog::backdrop{background:rgba(20,35,28,.5)}
+.modal-corpo{padding:22px clamp(16px,4vw,28px);max-height:88vh;overflow:auto}
+footer{text-align:center;color:var(--suave);font-size:13.5px;padding:0 16px 40px}
+</style>
+</head>
+<body>
+<header>
+  <h1>🌴 Condomínio Tropical</h1>
+  <p>Administração de moradores · 34 casas</p>
+</header>
+<main>
+
+<!-- configuração pendente -->
+<section id="tela-config" class="card oculto">
+  <h2>Configuração pendente</h2>
+  <p class="sub">Esta página ainda não foi ligada ao banco de dados (Supabase). Avise o administrador.</p>
+</section>
+
+<!-- primeira configuração do administrador -->
+<section id="tela-primeira" class="card oculto">
+  <h2>Primeira configuração</h2>
+  <p class="sub">Defina a senha do administrador (login <strong>admin</strong>). Isso só é feito uma vez.</p>
+  <label>Senha do administrador
+    <input id="primeira-senha" type="password" autocomplete="new-password">
+  </label>
+  <label>Repita a senha
+    <input id="primeira-senha2" type="password" autocomplete="new-password">
+  </label>
+  <button class="btn" id="primeira-btn">Salvar e entrar</button>
+  <p class="erro" id="primeira-erro"></p>
+</section>
+
+<!-- login -->
+<section id="tela-login" class="card oculto">
+  <h2>Entrar</h2>
+  <p class="sub">Já tem cadastro liberado? Entre com seu login e senha. Ainda não tem? Cadastre-se você mesmo pelo botão abaixo — o administrador libera seu acesso.</p>
+  <label>Login
+    <input id="login-usuario" type="text" autocomplete="username" autocapitalize="none">
+  </label>
+  <label>Senha
+    <input id="login-senha" type="password" autocomplete="current-password">
+  </label>
+  <button class="btn" id="login-btn">Entrar</button>
+  <p class="erro" id="login-erro"></p>
+  <hr style="border:none;border-top:1px solid var(--linha);margin:20px 0 4px">
+  <h3 style="margin-top:14px">Ainda não tem acesso?</h3>
+  <p class="sub">A participação é voluntária. Você se cadastra, cria seu próprio login e senha, e o administrador libera o acesso.</p>
+  <button class="btn" id="btn-autocadastro">Sou morador, quero me cadastrar</button>
+</section>
+
+<!-- autocadastro -->
+<section id="tela-cadastro" class="card oculto">
+  <div id="cadastro-conteudo"></div>
+</section>
+
+<!-- troca obrigatória de senha -->
+<section id="tela-troca" class="card oculto">
+  <h2>Troque sua senha</h2>
+  <p class="sub">Por segurança, escolha uma senha só sua antes de continuar.</p>
+  <label>Nova senha
+    <input id="troca-nova" type="password" autocomplete="new-password">
+  </label>
+  <label>Repita a nova senha
+    <input id="troca-nova2" type="password" autocomplete="new-password">
+  </label>
+  <button class="btn" id="troca-btn">Salvar nova senha</button>
+  <p class="erro" id="troca-erro"></p>
+</section>
+
+<!-- app -->
+<section id="tela-app" class="oculto">
+  <div class="card">
+    <div class="topo">
+      <span class="quem" id="quem"></span>
+      <span>
+        <button class="btn btn-sec btn-mini" id="btn-minha-senha">Trocar senha</button>
+        <button class="btn btn-sec btn-mini" id="btn-sair">Sair</button>
+      </span>
+    </div>
+    <nav class="abas" id="abas"></nav>
+    <div id="conteudo"></div>
+    <p class="erro" id="app-erro"></p>
+    <p class="ok" id="app-ok"></p>
+  </div>
+</section>
+
+</main>
+<footer>Condomínio Tropical · acesso restrito aos moradores e à administração ·
+<a href="#" id="link-lgpd">Privacidade e LGPD</a></footer>
+
+<dialog id="modal"><div class="modal-corpo" id="modal-corpo"></div></dialog>
+
+<script>
+// ===== ligação com o Supabase (projeto condominio-tropical) =====
+const SUPABASE_URL = "https://lpsddtayataxozormpuj.supabase.co";
+const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imxwc2RkdGF5YXRheG96b3JtcHVqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjYyMzU4MDQsImV4cCI6MjA4MTgxMTgwNH0.yvWq6qjHc5p-7nD7mJxTQ9ZcR6bF8vN3sK4wL2pA9eM";
+// =====================================================================
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c =>
+  ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let token = localStorage.getItem("ct_token") || "";
+let sessao = null;      // {tipo, nome, casa}
+let painel = null;      // dados do ct_painel
+let aba = "casas";      // casas | mural | informacoes | ocorrencias
+let casaAberta = null;  // número da casa em detalhe (admin)
+
+async function rpc(fn, args) {
+  const r = await fetch(SUPABASE_URL + "/rest/v1/rpc/" + fn, {
+    method: "POST",
+    headers: { "apikey": SUPABASE_ANON_KEY,
+               "Authorization": "Bearer " + SUPABASE_ANON_KEY,
+               "Content-Type": "application/json" },
+    body: JSON.stringify(args || {})
+  });
+  const texto = await r.text();
+  let dados = null;
+  try { dados = texto ? JSON.parse(texto) : null; } catch (e) { /* vazio */ }
+  if (!r.ok) {
+    const msg = (dados && (dados.message || dados.hint)) || ("erro " + r.status);
+    throw new Error(msg);
+  }
+  return dados;
+}
+
+function mostrar(id) {
+  for (const t of ["tela-config","tela-primeira","tela-login","tela-cadastro","tela-troca","tela-app"])
+    $(t).classList.toggle("oculto", t !== id);
+}
+function erroApp(e) {
+  const m = String(e && e.message || e);
+  $("app-erro").textContent =
+    m.includes("nao autorizado") ? "Sessão expirada ou sem permissão. Saia e entre de novo." :
+    m.includes("duplicate") || m.includes("unique") ? "Já existe um cadastro com esses dados (login ou placa repetidos)." :
+    "Não deu certo: " + m;
+  setTimeout(() => $("app-erro").textContent = "", 8000);
+}
+function okApp(msg) {
+  $("app-ok").textContent = msg;
+  setTimeout(() => $("app-ok").textContent = "", 5000);
+}
+
+function idade(dataNasc) {
+  if (!dataNasc) return null;
+  const n = new Date(dataNasc + "T12:00:00"), h = new Date();
+  let a = h.getFullYear() - n.getFullYear();
+  if (h.getMonth() < n.getMonth() ||
+      (h.getMonth() === n.getMonth() && h.getDate() < n.getDate())) a--;
+  return a;
+}
+function fmtData(d) {
+  if (!d) return "";
+  const [a, m, dia] = String(d).slice(0, 10).split("-");
+  return dia + "/" + m + "/" + a;
+}
+function fmtQuando(d) {
+  if (!d) return "";
+  return new Date(d).toLocaleString("pt-BR",
+    { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
+}
+function fmtPlaca(p) {
+  p = String(p || "");
+  return p.length === 7 ? p.slice(0, 3) + "-" + p.slice(3) : p;
+}
+
+// ------------------------------------------------------------ entrada
+async function iniciar() {
+  if (SUPABASE_URL.includes("__") || SUPABASE_ANON_KEY.includes("__")) {
+    mostrar("tela-config"); return;
+  }
+  try {
+    const estado = await rpc("ct_estado");
+    if (!estado.admin_configurado) { mostrar("tela-primeira"); return; }
+  } catch (e) { mostrar("tela-login"); return; }
+  if (token) {
+    try { await carregarPainel(); mostrar("tela-app"); desenhar(); return; }
+    catch (e) { token = ""; localStorage.removeItem("ct_token"); }
+  }
+  mostrar("tela-login");
+}
+
+$("primeira-btn").onclick = async () => {
+  const s1 = $("primeira-senha").value, s2 = $("primeira-senha2").value;
+  if (s1.length < 8) { $("primeira-erro").textContent = "Use pelo menos 8 caracteres."; return; }
+  if (s1 !== s2) { $("primeira-erro").textContent = "As senhas não conferem."; return; }
+  try {
+    const r = await rpc("ct_definir_senha_admin", { p_senha: s1 });
+    token = r.token; localStorage.setItem("ct_token", token);
+    sessao = { tipo: "admin", nome: "Administrador" };
+    await carregarPainel(); mostrar("tela-app"); desenhar();
+  } catch (e) { $("primeira-erro").textContent = "Não deu certo: " + e.message; }
+};
+
+$("login-btn").onclick = entrar;
+$("login-senha").addEventListener("keydown", e => { if (e.key === "Enter") entrar(); });
+async function entrar() {
+  $("login-erro").textContent = "";
+  try {
+    const r = await rpc("ct_login", {
+      p_login: $("login-usuario").value, p_senha: $("login-senha").value });
+    token = r.token; localStorage.setItem("ct_token", token);
+    sessao = { tipo: r.tipo, nome: r.nome, casa: r.casa };
+    if (r.precisa_trocar_senha) { mostrar("tela-troca"); return; }
+    await carregarPainel(); mostrar("tela-app"); desenhar();
+  } catch (e) {
+    $("login-erro").textContent = String(e.message).includes("aguardando liberacao")
+      ? "Seu cadastro foi enviado e está aguardando liberação do administrador. Tente de novo depois que ele liberar."
+      : "Login ou senha não conferem — ou sua conta ainda não foi liberada pelo administrador.";
+  }
+}
+
+$("troca-btn").onclick = async () => {
+  const n1 = $("troca-nova").value, n2 = $("troca-nova2").value;
+  if (n1.length < 6) { $("troca-erro").textContent = "Use pelo menos 6 caracteres."; return; }
+  if (n1 !== n2) { $("troca-erro").textContent = "As senhas não conferem."; return; }
+  try {
+    await rpc("ct_trocar_senha",
+      { p_token: token, p_atual: "TROPICAL-MUDAR", p_nova: n1 });
+    await carregarPainel(); mostrar("tela-app"); desenhar();
+    okApp("Senha trocada. Bem-vindo(a)!");
+  } catch (e) { $("troca-erro").textContent = "Não deu certo: " + e.message; }
+};
+
+$("btn-sair").onclick = async () => {
+  try { await rpc("ct_sair", { p_token: token }); } catch (e) { /* segue */ }
+  token = ""; sessao = null; painel = null; casaAberta = null;
+  localStorage.removeItem("ct_token");
+  mostrar("tela-login");
+};
+
+$("btn-minha-senha").onclick = () => abrirModal(`
+  <h2>Trocar minha senha</h2>
+  <label>Senha atual <input id="ms-atual" type="password" autocomplete="current-password"></label>
+  <label>Nova senha <input id="ms-nova" type="password" autocomplete="new-password"></label>
+  <label>Repita a nova senha <input id="ms-nova2" type="password" autocomplete="new-password"></label>
+  <p class="erro" id="ms-erro"></p>
+  <button class="btn" id="ms-salvar">Salvar</button>
+  <button class="btn btn-sec" onclick="fecharModal()">Cancelar</button>`, () => {
+  $("ms-salvar").onclick = async () => {
+    if ($("ms-nova").value.length < 6) { $("ms-erro").textContent = "Use pelo menos 6 caracteres."; return; }
+    if ($("ms-nova").value !== $("ms-nova2").value) { $("ms-erro").textContent = "As senhas não conferem."; return; }
+    try {
+      await rpc("ct_trocar_senha", { p_token: token,
+        p_atual: $("ms-atual").value, p_nova: $("ms-nova").value });
+      fecharModal(); okApp("Senha trocada.");
+    } catch (e) { $("ms-erro").textContent = "Senha atual não confere."; }
+  };
+});
+
+// ------------------------------------------------------------ painel
+async function carregarPainel() {
+  painel = await rpc("ct_painel", { p_token: token });
+  if (!sessao) sessao = { tipo: painel.tipo, casa: painel.minha_casa,
+                          nome: painel.tipo === "admin" ? "Administrador" : "Morador" };
+}
+async function recarregar(msg) {
+  await carregarPainel(); desenhar();
+  if (msg) okApp(msg);
+}
+
+function desenhar() {
+  const admin = painel.tipo === "admin";
+  $("quem").textContent = admin ? "Administrador (dashboard exclusivo)"
+    : (sessao.nome || "Morador") + " · Casa " + painel.minha_casa;
+  const abas = admin
+    ? [["casas", "Casas"], ["mural", "Mural"], ["informacoes", "Informações importantes"], ["ocorrencias", "Ocorrências"]]
+    : [["casas", "Minha casa"], ["mural", "Mural"], ["informacoes", "Informações importantes"], ["ocorrencias", "Ocorrências"]];
+  $("abas").innerHTML = abas.map(([id, rotulo]) =>
+    `<button class="aba ${aba === id ? "ativa" : ""}" data-aba="${id}">${rotulo}</button>`).join("");
+  for (const b of document.querySelectorAll("[data-aba]"))
+    b.onclick = () => { aba = b.dataset.aba; casaAberta = null; desenhar(); };
+  if (aba === "casas") desenharCasas();
+  else if (aba === "mural") desenharMural();
+  else if (aba === "informacoes") desenharInformacoes();
+  else desenharOcorrencias();
+}
+
+// ------------------------------------------------------------ casas
+function desenharCasas() {
+  const admin = painel.tipo === "admin";
+  if (!admin) { $("conteudo").innerHTML = htmlCasa(painel.casas[0], false); ligarCasa(painel.casas[0]); return; }
+  if (casaAberta !== null) {
+    const casa = painel.casas.find(c => c.numero === casaAberta);
+    $("conteudo").innerHTML =
+      `<button class="btn btn-sec btn-mini" id="voltar">← Todas as casas</button>` +
+      htmlCasa(casa, true);
+    $("voltar").onclick = () => { casaAberta = null; desenhar(); };
+    ligarCasa(casa);
+    return;
+  }
+  const cadastradas = painel.casas.filter(c => c.cadastrada).length;
+  const pendentes = painel.pendentes || [];
+  const htmlPendentes = pendentes.length ? `
+    <h3 style="margin-top:4px">⏳ Cadastros aguardando liberação (${pendentes.length})</h3>
+    ${pendentes.map(m => {
+      const a = idade(m.data_nascimento);
+      return `<div class="item fixada">
+        <div class="titulo">${esc(m.nome)} · Casa ${m.casa}
+          ${m.responsavel_contrato ? '<span class="status">Responsável pelo contrato</span>' : ""}
+        ${m.pendente ? '<span class="status">⏳ Aguardando liberação</span>' : ""}</div>
+        <div class="meta">${m.telefone ? "📞 " + esc(m.telefone) + " · " : ""}
+          ${m.data_nascimento ? "nasc. " + fmtData(m.data_nascimento) +
+            (a !== null ? " · " + a + " anos" : "") + " · " : ""}
+          login: <strong>${esc(m.login || "—")}</strong> ·
+          enviado em ${fmtQuando(m.criado_em)}${m.aceite_lgpd_em
+            ? " · aceite LGPD em " + fmtQuando(m.aceite_lgpd_em) : ""}</div>
+        ${m.veiculos.length ? `<div class="meta">Carro(s): ${m.veiculos.map(v =>
+          esc(fmtPlaca(v.placa)) + " (" + esc(v.modelo) + ", " + esc(v.cor) + ")").join(" · ")}</div>` : ""}
+        <div class="acoes">
+          <button class="btn btn-mini" data-aprovar="${m.id}">Aprovar e liberar</button>
+          <button class="btn btn-perigo btn-mini" data-recusar="${m.id}">Recusar</button>
+        </div>
+      </div>`;
+    }).join("")}
+    <hr style="border:none;border-top:1px solid var(--linha);margin:20px 0 4px">` : "";
+  $("conteudo").innerHTML = htmlPendentes + `
+    <h2>Dashboard · 34 casas</h2>
+    <p class="sub">${cadastradas} de 34 casas cadastradas ·
+      ${painel.casas.reduce((n, c) => n + c.moradores.filter(m => !m.pendente).length, 0)} moradores ·
+      ${painel.casas.reduce((n, c) => n + c.veiculos.filter(v => !v.pendente).length, 0)} carros</p>
+    <input class="busca" id="busca" type="search"
+      placeholder="Buscar por morador, telefone ou placa…">
+    <button class="btn" id="btn-cadastrar-casa">Cadastrar casa</button>
+    <div class="casas" id="grade" style="margin-top:16px"></div>`;
+  const grade = filtro => {
+    const f = (filtro || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+    $("grade").innerHTML = painel.casas.filter(c => {
+      if (!f) return true;
+      const texto = (c.moradores.map(m => m.nome + " " + (m.telefone || "")).join(" ") +
+        " " + c.veiculos.map(v => v.placa + " " + v.modelo).join(" "))
+        .toLowerCase().replace(/[^a-z0-9]/g, "");
+      return texto.includes(f) || String(c.numero) === filtro.trim();
+    }).map(c => {
+      const resp = c.moradores.find(m => m.responsavel_contrato);
+      return `<button class="casa" data-casa="${c.numero}">
+        <div class="num">Casa ${c.numero}</div>
+        <div class="det">${c.moradores.length} morador(es) · ${c.veiculos.length} carro(s)</div>
+        <div class="det">${resp ? "Contrato: " + esc(resp.nome) : "Sem responsável pelo contrato"}</div>
+        <span class="selo ${c.cadastrada ? "" : "livre"}">${c.cadastrada ? "Cadastrada" : "Livre"}</span>
+      </button>`;
+    }).join("") || `<p class="sub">Nada encontrado.</p>`;
+    for (const b of document.querySelectorAll("[data-casa]"))
+      b.onclick = () => { casaAberta = Number(b.dataset.casa); desenhar(); };
+  };
+  grade("");
+  $("busca").oninput = e => grade(e.target.value);
+  for (const b of document.querySelectorAll("[data-aprovar]"))
+    b.onclick = async () => {
+      const m = pendentes.find(x => x.id === b.dataset.aprovar);
+      try { await rpc("ct_aprovar_cadastro", { p_token: token, p_id: m.id });
+        await recarregar("Cadastro de " + m.nome + " (casa " + m.casa + ") liberado.");
+      } catch (e) { erroApp(e); }
+    };
+  for (const b of document.querySelectorAll("[data-recusar]"))
+    b.onclick = async () => {
+      const m = pendentes.find(x => x.id === b.dataset.recusar);
+      if (!confirm("Recusar o cadastro de " + m.nome + " (casa " + m.casa +
+                   ")? O cadastro pendente será apagado e a casa liberada.")) return;
+      try { await rpc("ct_recusar_cadastro", { p_token: token, p_id: m.id });
+        await recarregar("Cadastro recusado e apagado.");
+      } catch (e) { erroApp(e); }
+    };
+  $("btn-cadastrar-casa").onclick = () => {
+    abrirModal(`<h2>Cadastrar casa</h2>
+      <p class="sub">Escolha uma casa livre. As já cadastradas ficam opacas e não podem ser selecionadas.</p>
+      <div class="seletor">${painel.casas.map(c =>
+        `<button data-sel="${c.numero}" ${c.cadastrada ? "disabled" : ""}>${c.numero}</button>`).join("")}
+      </div>
+      <button class="btn btn-sec" onclick="fecharModal()">Fechar</button>`, () => {
+      for (const b of document.querySelectorAll("[data-sel]:not(:disabled)"))
+        b.onclick = () => { fecharModal(); casaAberta = Number(b.dataset.sel); desenhar(); };
+    });
+  };
+}
+
+function htmlCasa(casa, admin) {
+  if (!casa) return `<p class="sub">Casa não encontrada.</p>`;
+  const moradores = casa.moradores.map(m => {
+    const a = idade(m.data_nascimento);
+    return `<div class="item">
+      <div class="titulo">${esc(m.nome)}
+        ${m.responsavel_contrato ? '<span class="status">Responsável pelo contrato</span>' : ""}
+        ${m.pendente ? '<span class="status">⏳ Aguardando liberação</span>' : ""}</div>
+      <div class="meta">
+        ${m.telefone ? "📞 " + esc(m.telefone) + " · " : ""}
+        ${m.data_nascimento ? "nasc. " + fmtData(m.data_nascimento) +
+          (a !== null ? " · " + a + " anos" : "") : "sem data de nascimento"}
+      </div>
+      ${admin ? `<div class="meta">login: <strong>${esc(m.login || "—")}</strong> ·
+        ${m.ativo ? "conta liberada" : "conta NÃO liberada"}${
+        m.precisa_trocar_senha ? " · ainda com a senha inicial" : ""}${
+        m.ultimo_acesso ? " · último acesso " + fmtQuando(m.ultimo_acesso) : ""}</div>
+      <div class="acoes">
+        <button class="btn btn-sec btn-mini" data-editar-morador="${m.id}">Editar</button>
+        <button class="btn btn-sec btn-mini" data-redefinir="${m.id}">Redefinir senha</button>
+        <button class="btn btn-perigo btn-mini" data-excluir-morador="${m.id}">Excluir</button>
+      </div>` : ""}
+    </div>`;
+  }).join("") || `<p class="sub">Nenhum morador cadastrado.</p>`;
+  const veiculos = casa.veiculos.map(v => `<div class="item">
+      <div class="titulo">${esc(fmtPlaca(v.placa))}
+        ${v.pendente ? '<span class="status">⏳ Aguardando liberação</span>' : ""}</div>
+      <div class="meta">${esc(v.modelo)} · ${esc(v.cor)}</div>
+      <div class="acoes">
+        <button class="btn btn-sec btn-mini" data-editar-veiculo="${v.id}">Editar</button>
+        <button class="btn btn-perigo btn-mini" data-excluir-veiculo="${v.id}">Excluir</button>
+      </div>
+    </div>`).join("") || `<p class="sub">Nenhum carro cadastrado.</p>`;
+  return `
+    <h2 style="margin-top:14px">Casa ${casa.numero}
+      ${admin ? `<span class="selo ${casa.cadastrada ? "" : "livre"}">${casa.cadastrada ? "Cadastrada" : "Livre"}</span>` : ""}</h2>
+    <h3>Moradores</h3>${moradores}
+    ${admin ? `<button class="btn" id="btn-novo-morador">Adicionar morador</button>` : ""}
+    <h3>Carros</h3>${veiculos}
+    <button class="btn" id="btn-novo-veiculo">Adicionar carro</button>`;
+}
+
+function ligarCasa(casa) {
+  const admin = painel.tipo === "admin";
+  if (admin && $("btn-novo-morador"))
+    $("btn-novo-morador").onclick = () => formMorador(casa, null);
+  for (const b of document.querySelectorAll("[data-editar-morador]"))
+    b.onclick = () => formMorador(casa, casa.moradores.find(m => m.id === b.dataset.editarMorador));
+  for (const b of document.querySelectorAll("[data-redefinir]"))
+    b.onclick = async () => {
+      const m = casa.moradores.find(x => x.id === b.dataset.redefinir);
+      if (!confirm("Redefinir a senha de " + m.nome + " para TROPICAL-MUDAR?")) return;
+      try { await rpc("ct_redefinir_senha_morador", { p_token: token, p_id: m.id });
+        await recarregar("Senha de " + m.nome + " redefinida para TROPICAL-MUDAR.");
+      } catch (e) { erroApp(e); }
+    };
+  for (const b of document.querySelectorAll("[data-excluir-morador]"))
+    b.onclick = async () => {
+      const m = casa.moradores.find(x => x.id === b.dataset.excluirMorador);
+      if (!confirm("Excluir " + m.nome + " da casa " + casa.numero + "?")) return;
+      try { await rpc("ct_excluir_morador", { p_token: token, p_id: m.id });
+        await recarregar("Morador excluído.");
+      } catch (e) { erroApp(e); }
+    };
+  if ($("btn-novo-veiculo"))
+    $("btn-novo-veiculo").onclick = () => formVeiculo(casa, null);
+  for (const b of document.querySelectorAll("[data-editar-veiculo]"))
+    b.onclick = () => formVeiculo(casa, casa.veiculos.find(v => v.id === b.dataset.editarVeiculo));
+  for (const b of document.querySelectorAll("[data-excluir-veiculo]"))
+    b.onclick = async () => {
+      const v = casa.veiculos.find(x => x.id === b.dataset.excluirVeiculo);
+      if (!confirm("Excluir o carro " + fmtPlaca(v.placa) + "?")) return;
+      try { await rpc("ct_excluir_veiculo", { p_token: token, p_id: v.id });
+        await recarregar("Carro excluído.");
+      } catch (e) { erroApp(e); }
+    };
+}
+
+function sugestaoLogin(casa, nome) {
+  const primeiro = (nome || "").trim().split(/\s+/)[0]
+    .normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
+    .replace(/[^a-z0-9]/g, "");
+  return primeiro ? "casa" + String(casa).padStart(2, "0") + primeiro : "";
+}
+
+function formMorador(casa, m) {
+  abrirModal(`<h2>${m ? "Editar morador" : "Novo morador"} · Casa ${casa.numero}</h2>
+    <label>Nome <input id="fm-nome" value="${esc(m?.nome || "")}"></label>
+    <div class="grid">
+      <label>Telefone <input id="fm-telefone" inputmode="tel" placeholder="(19) 99999-9999"
+        value="${esc(m?.telefone || "")}"></label>
+      <label>Data de nascimento <input id="fm-nasc" type="date"
+        value="${esc(m?.data_nascimento || "")}"></label>
+    </div>
+    <label class="check"><input id="fm-resp" type="checkbox"
+      ${m?.responsavel_contrato ? "checked" : ""}> Responsável pelo contrato de locação</label>
+    <label>Login do morador <input id="fm-login" autocapitalize="none"
+      value="${esc(m?.login || "")}" placeholder="ex.: casa07maria"></label>
+    <p class="sub">Senha inicial: <strong>TROPICAL-MUDAR</strong> (troca obrigatória no primeiro acesso).</p>
+    <label class="check"><input id="fm-ativo" type="checkbox"
+      ${m?.ativo ? "checked" : ""}> Conta liberada (só libere quando for entregar o login ao morador)</label>
+    <p class="erro" id="fm-erro"></p>
+    <button class="btn" id="fm-salvar">Salvar</button>
+    <button class="btn btn-sec" onclick="fecharModal()">Cancelar</button>`, () => {
+    if (!m) $("fm-nome").oninput = e => {
+      if (!$("fm-login").dataset.tocado)
+        $("fm-login").value = sugestaoLogin(casa.numero, e.target.value);
+    };
+    $("fm-login").oninput = () => $("fm-login").dataset.tocado = "1";
+    $("fm-salvar").onclick = async () => {
+      try {
+        await rpc("ct_salvar_morador", {
+          p_token: token, p_id: m?.id || null, p_casa: casa.numero,
+          p_nome: $("fm-nome").value, p_telefone: $("fm-telefone").value,
+          p_data_nascimento: $("fm-nasc").value || null,
+          p_responsavel: $("fm-resp").checked,
+          p_login: $("fm-login").value, p_ativo: $("fm-ativo").checked });
+        fecharModal(); await recarregar("Morador salvo.");
+      } catch (e) { $("fm-erro").textContent = "Não deu certo: " + e.message; }
+    };
+  });
+}
+
+function formVeiculo(casa, v) {
+  abrirModal(`<h2>${v ? "Editar carro" : "Novo carro"} · Casa ${casa.numero}</h2>
+    <label>Placa <input id="fv-placa" autocapitalize="characters" placeholder="ABC1D23"
+      value="${esc(v ? fmtPlaca(v.placa) : "")}"></label>
+    <div class="grid">
+      <label>Modelo <input id="fv-modelo" value="${esc(v?.modelo || "")}"></label>
+      <label>Cor <input id="fv-cor" value="${esc(v?.cor || "")}"></label>
+    </div>
+    <p class="erro" id="fv-erro"></p>
+    <button class="btn" id="fv-salvar">Salvar</button>
+    <button class="btn btn-sec" onclick="fecharModal()">Cancelar</button>`, () => {
+    $("fv-salvar").onclick = async () => {
+      try {
+        await rpc("ct_salvar_veiculo", {
+          p_token: token, p_id: v?.id || null, p_casa: casa.numero,
+          p_placa: $("fv-placa").value, p_modelo: $("fv-modelo").value,
+          p_cor: $("fv-cor").value });
+        fecharModal(); await recarregar("Carro salvo.");
+      } catch (e) { $("fv-erro").textContent = "Não deu certo: " + e.message; }
+    };
+  });
+}
+
+// ------------------------------------------------------------ informações
+function desenharInformacoes() {
+  const admin = painel.tipo === "admin";
+  $("conteudo").innerHTML = `<h2>Informações importantes</h2>
+    ${admin ? `<button class="btn" id="btn-nova-info">Nova informação</button>` : ""}
+    ${painel.informacoes.map(i => `<div class="item ${i.fixada ? "fixada" : ""}">
+      <div class="titulo">${i.fixada ? "📌 " : ""}${esc(i.titulo)}</div>
+      <div style="white-space:pre-wrap">${esc(i.texto)}</div>
+      <div class="meta">${fmtQuando(i.criado_em)}</div>
+      ${admin ? `<div class="acoes">
+        <button class="btn btn-sec btn-mini" data-editar-info="${i.id}">Editar</button>
+        <button class="btn btn-perigo btn-mini" data-excluir-info="${i.id}">Excluir</button>
+      </div>` : ""}
+    </div>`).join("") || `<p class="sub">Nenhuma informação publicada.</p>`}`;
+  if (admin) {
+    $("btn-nova-info").onclick = () => formInformacao(null);
+    for (const b of document.querySelectorAll("[data-editar-info]"))
+      b.onclick = () => formInformacao(painel.informacoes.find(i => i.id === b.dataset.editarInfo));
+    for (const b of document.querySelectorAll("[data-excluir-info]"))
+      b.onclick = async () => {
+        if (!confirm("Excluir esta informação?")) return;
+        try { await rpc("ct_excluir_informacao", { p_token: token, p_id: b.dataset.excluirInfo });
+          await recarregar("Informação excluída.");
+        } catch (e) { erroApp(e); }
+      };
+  }
+}
+function formInformacao(i) {
+  abrirModal(`<h2>${i ? "Editar informação" : "Nova informação"}</h2>
+    <label>Título <input id="fi-titulo" value="${esc(i?.titulo || "")}"></label>
+    <label>Texto <textarea id="fi-texto">${esc(i?.texto || "")}</textarea></label>
+    <label class="check"><input id="fi-fixada" type="checkbox"
+      ${i?.fixada ? "checked" : ""}> Fixar no topo</label>
+    <p class="erro" id="fi-erro"></p>
+    <button class="btn" id="fi-salvar">Salvar</button>
+    <button class="btn btn-sec" onclick="fecharModal()">Cancelar</button>`, () => {
+    $("fi-salvar").onclick = async () => {
+      try {
+        await rpc("ct_salvar_informacao", { p_token: token, p_id: i?.id || null,
+          p_titulo: $("fi-titulo").value, p_texto: $("fi-texto").value,
+          p_fixada: $("fi-fixada").checked });
+        fecharModal(); await recarregar("Informação salva.");
+      } catch (e) { $("fi-erro").textContent = "Não deu certo: " + e.message; }
+    };
+  });
+}
+
+// ------------------------------------------------------------ ocorrências
+function desenharOcorrencias() {
+  const admin = painel.tipo === "admin";
+  $("conteudo").innerHTML = `<h2>Ocorrências</h2>
+    <button class="btn" id="btn-nova-oc">Nova ocorrência</button>
+    ${painel.ocorrencias.map(o => `<div class="item">
+      <div class="titulo">${esc(o.tipo)} <span class="status">${esc(o.status)}</span></div>
+      <div class="meta">${o.casa ? "Casa " + o.casa + " · " : "Geral · "}
+        ${fmtQuando(o.criado_em)}${o.criada_por ? " · por " + esc(o.criada_por) : ""}</div>
+      <div style="white-space:pre-wrap">${esc(o.descricao)}</div>
+      ${o.acao ? `<div><strong>Ação:</strong> ${esc(o.acao)}</div>` : ""}
+      ${o.responsavel ? `<div><strong>Responsável:</strong> ${esc(o.responsavel)}</div>` : ""}
+      ${o.atualizacoes.length ? `<div class="atualizacoes"><strong>Atualizações</strong>
+        ${o.atualizacoes.map(a => `<div>• ${esc(a.texto)}
+          <span class="meta">— ${esc(a.autor || "")}, ${fmtQuando(a.criado_em)}</span></div>`).join("")}
+      </div>` : ""}
+      <div class="acoes">
+        <button class="btn btn-sec btn-mini" data-atualizar-oc="${o.id}">Adicionar atualização</button>
+        ${admin ? `<button class="btn btn-sec btn-mini" data-editar-oc="${o.id}">Editar</button>
+        <button class="btn btn-perigo btn-mini" data-excluir-oc="${o.id}">Excluir</button>` : ""}
+      </div>
+    </div>`).join("") || `<p class="sub">Nenhuma ocorrência registrada.</p>`}`;
+  $("btn-nova-oc").onclick = () => formOcorrencia(null);
+  for (const b of document.querySelectorAll("[data-atualizar-oc]"))
+    b.onclick = () => formAtualizacao(b.dataset.atualizarOc);
+  for (const b of document.querySelectorAll("[data-editar-oc]"))
+    b.onclick = () => formOcorrencia(painel.ocorrencias.find(o => o.id === b.dataset.editarOc));
+  for (const b of document.querySelectorAll("[data-excluir-oc]"))
+    b.onclick = async () => {
+      if (!confirm("Excluir esta ocorrência?")) return;
+      try { await rpc("ct_excluir_ocorrencia", { p_token: token, p_id: b.dataset.excluirOc });
+        await recarregar("Ocorrência excluída.");
+      } catch (e) { erroApp(e); }
+    };
+}
+function formOcorrencia(o) {
+  const admin = painel.tipo === "admin";
+  abrirModal(`<h2>${o ? "Editar ocorrência" : "Nova ocorrência"}</h2>
+    ${admin ? `<label>Casa (vazio = geral)
+      <select id="fo-casa"><option value="">Geral</option>
+      ${painel.casas.map(c => `<option value="${c.numero}"
+        ${o?.casa === c.numero ? "selected" : ""}>Casa ${c.numero}</option>`).join("")}
+      </select></label>` : `<p class="sub">Ocorrência da sua casa (${painel.minha_casa}).</p>`}
+    <label>Tipo <input id="fo-tipo" placeholder="ex.: Manutenção, Barulho, Vazamento"
+      value="${esc(o?.tipo || "")}"></label>
+    <label>Descrição <textarea id="fo-descricao">${esc(o?.descricao || "")}</textarea></label>
+    ${admin ? `<label>Ação <input id="fo-acao" value="${esc(o?.acao || "")}"></label>
+    <label>Responsável <input id="fo-responsavel" value="${esc(o?.responsavel || "")}"></label>
+    <label>Status <select id="fo-status">
+      ${["Aberta","Em andamento","Resolvida","Cancelada"].map(s =>
+        `<option ${o?.status === s ? "selected" : ""}>${s}</option>`).join("")}
+    </select></label>` : ""}
+    <p class="erro" id="fo-erro"></p>
+    <button class="btn" id="fo-salvar">Salvar</button>
+    <button class="btn btn-sec" onclick="fecharModal()">Cancelar</button>`, () => {
+    $("fo-salvar").onclick = async () => {
+      try {
+        await rpc("ct_salvar_ocorrencia", {
+          p_token: token, p_id: o?.id || null,
+          p_casa: admin ? ($("fo-casa").value ? Number($("fo-casa").value) : null)
+                        : painel.minha_casa,
+          p_tipo: $("fo-tipo").value, p_descricao: $("fo-descricao").value,
+          p_acao: admin ? $("fo-acao").value : null,
+          p_responsavel: admin ? $("fo-responsavel").value : null,
+          p_status: admin ? $("fo-status").value : null });
+        fecharModal(); await recarregar("Ocorrência salva.");
+      } catch (e) { $("fo-erro").textContent = "Não deu certo: " + e.message; }
+    };
+  });
+}
+function formAtualizacao(ocId) {
+  abrirModal(`<h2>Adicionar atualização</h2>
+    <label>Texto <textarea id="fa-texto"></textarea></label>
+    <p class="erro" id="fa-erro"></p>
+    <button class="btn" id="fa-salvar">Salvar</button>
+    <button class="btn btn-sec" onclick="fecharModal()">Cancelar</button>`, () => {
+    $("fa-salvar").onclick = async () => {
+      try {
+        await rpc("ct_adicionar_atualizacao",
+          { p_token: token, p_ocorrencia: ocId, p_texto: $("fa-texto").value });
+        fecharModal(); await recarregar("Atualização adicionada.");
+      } catch (e) { $("fa-erro").textContent = "Não deu certo: " + e.message; }
+    };
+  });
+}
+
+// ------------------------------------------------------------ mural
+function fmtRestante(expira) {
+  const ms = new Date(expira) - new Date();
+  if (ms <= 0) return "expirando…";
+  const min = Math.floor(ms / 60000), h = Math.floor(min / 60), d = Math.floor(h / 24);
+  if (d >= 1) return "expira em " + d + (d === 1 ? " dia" : " dias");
+  if (h >= 1) return "expira em " + h + (h === 1 ? " hora" : " horas");
+  return "expira em " + Math.max(min, 1) + " min";
+}
+function desenharMural() {
+  const admin = painel.tipo === "admin";
+  const posts = painel.mural || [];
+  $("conteudo").innerHTML = `<h2>Mural</h2>
+    <p class="sub">Avisos de todos os moradores. Cada aviso expira sozinho no prazo escolhido.</p>
+    <button class="btn" id="btn-novo-aviso">Novo aviso</button>
+    ${posts.map(p => `<div class="item">
+      <div class="titulo">${esc(p.titulo)}</div>
+      <div class="meta">${esc(p.autor_nome)}${p.casa ? " · Casa " + p.casa : ""} ·
+        ${fmtQuando(p.criado_em)} · ${fmtRestante(p.expira_em)}</div>
+      <div style="white-space:pre-wrap">${esc(p.texto)}</div>
+      <div class="acoes">
+        <button class="btn btn-sec btn-mini" data-comentar="${p.id}">Comentar</button>
+        ${(admin || p.meu) ? `<button class="btn btn-sec btn-mini" data-editar-aviso="${p.id}">Editar</button>
+        <button class="btn btn-perigo btn-mini" data-excluir-aviso="${p.id}">Excluir</button>` : ""}
+      </div>
+      ${p.comentarios.length ? `<div class="atualizacoes"><strong>Comentários</strong>
+        ${p.comentarios.map(c => `<div>• ${esc(c.texto)}
+          <span class="meta">— ${esc(c.autor_nome)}${c.casa ? " (casa " + c.casa + ")" : ""},
+          ${fmtQuando(c.criado_em)}</span>
+          ${(admin || c.meu) ? `<button class="btn btn-sec btn-mini" data-editar-comentario="${c.id}">Editar</button>
+          <button class="btn btn-perigo btn-mini" data-excluir-comentario="${c.id}">Excluir</button>` : ""}
+        </div>`).join("")}
+      </div>` : ""}
+    </div>`).join("") || `<p class="sub">Nenhum aviso no mural.</p>`}`;
+  $("btn-novo-aviso").onclick = () => formAviso(null);
+  for (const b of document.querySelectorAll("[data-editar-aviso]"))
+    b.onclick = () => formAviso(posts.find(p => p.id === b.dataset.editarAviso));
+  for (const b of document.querySelectorAll("[data-excluir-aviso]"))
+    b.onclick = async () => {
+      if (!confirm("Excluir este aviso e os comentários dele?")) return;
+      try { await rpc("ct_excluir_mural_post", { p_token: token, p_id: b.dataset.excluirAviso });
+        await recarregar("Aviso excluído.");
+      } catch (e) { erroApp(e); }
+    };
+  for (const b of document.querySelectorAll("[data-comentar]"))
+    b.onclick = () => formComentario(b.dataset.comentar, null);
+  for (const b of document.querySelectorAll("[data-editar-comentario]"))
+    b.onclick = () => {
+      for (const p of posts) {
+        const c = p.comentarios.find(x => x.id === b.dataset.editarComentario);
+        if (c) { formComentario(p.id, c); break; }
+      }
+    };
+  for (const b of document.querySelectorAll("[data-excluir-comentario]"))
+    b.onclick = async () => {
+      if (!confirm("Excluir este comentário?")) return;
+      try { await rpc("ct_excluir_mural_comentario",
+          { p_token: token, p_id: b.dataset.excluirComentario });
+        await recarregar("Comentário excluído.");
+      } catch (e) { erroApp(e); }
+    };
+}
+function formAviso(p) {
+  abrirModal(`<h2>${p ? "Editar aviso" : "Novo aviso"} · Mural</h2>
+    <label>Título <input id="fmu-titulo" value="${esc(p?.titulo || "")}"></label>
+    <label>Texto <textarea id="fmu-texto">${esc(p?.texto || "")}</textarea></label>
+    <label>Validade do aviso <select id="fmu-validade">
+      ${[1,3,7,30].map(d => `<option value="${d}"
+        ${p?.validade_dias === d ? "selected" : ""}>${d} ${d === 1 ? "dia" : "dias"}</option>`).join("")}
+    </select></label>
+    ${p ? `<p class="sub">Trocar a validade conta o novo prazo a partir de agora; manter a mesma preserva o prazo atual (${fmtRestante(p.expira_em)}).</p>` : ""}
+    <p class="erro" id="fmu-erro"></p>
+    <button class="btn" id="fmu-salvar">Salvar</button>
+    <button class="btn btn-sec" onclick="fecharModal()">Cancelar</button>`, () => {
+    $("fmu-salvar").onclick = async () => {
+      try {
+        await rpc("ct_salvar_mural_post", { p_token: token, p_id: p?.id || null,
+          p_titulo: $("fmu-titulo").value, p_texto: $("fmu-texto").value,
+          p_validade_dias: Number($("fmu-validade").value) });
+        fecharModal(); await recarregar("Aviso salvo no mural.");
+      } catch (e) { $("fmu-erro").textContent = "Não deu certo: " + e.message; }
+    };
+  });
+}
+function formComentario(postId, c) {
+  abrirModal(`<h2>${c ? "Editar comentário" : "Comentar"}</h2>
+    <label>Comentário <textarea id="fmc-texto">${esc(c?.texto || "")}</textarea></label>
+    <p class="erro" id="fmc-erro"></p>
+    <button class="btn" id="fmc-salvar">Salvar</button>
+    <button class="btn btn-sec" onclick="fecharModal()">Cancelar</button>`, () => {
+    $("fmc-salvar").onclick = async () => {
+      try {
+        await rpc("ct_salvar_mural_comentario", { p_token: token,
+          p_id: c?.id || null, p_post: postId, p_texto: $("fmc-texto").value });
+        fecharModal(); await recarregar("Comentário salvo.");
+      } catch (e) { $("fmc-erro").textContent = "Não deu certo: " + e.message; }
+    };
+  });
+}
+
+
+// ------------------------------------------------------------ autocadastro
+let cadastro = { modo: "casa", casa: null, casas: [] };
+
+$("btn-autocadastro").onclick = () => abrirCadastro("casa");
+
+async function abrirCadastro(modo) {
+  cadastro = { modo, casa: null, casas: [] };
+  mostrar("tela-cadastro");
+  $("cadastro-conteudo").innerHTML =
+    `<h2>Cadastrar minha casa</h2><p class="sub">Carregando as casas…</p>`;
+  try {
+    cadastro.casas = await rpc("ct_casas_publicas");
+  } catch (e) {
+    $("cadastro-conteudo").innerHTML = `<h2>Cadastrar minha casa</h2>
+      <p class="erro">Não consegui carregar as casas agora. Tente de novo em instantes.</p>
+      <button class="btn btn-sec" onclick="mostrar('tela-login')">Voltar</button>`;
+    return;
+  }
+  desenharCadastro();
+}
+
+function desenharCadastro() {
+  const adicional = cadastro.modo === "adicional";
+  const selecionavel = c => adicional ? c.status === "ocupada" : c.status === "livre";
+  $("cadastro-conteudo").innerHTML = `
+    <h2>${adicional ? "Entrar como morador" : "Cadastrar minha casa"}</h2>
+    <p class="sub">${adicional
+      ? "Sua casa já está cadastrada. Escolha a casa e cadastre-se como morador adicional — o administrador libera seu acesso."
+      : "Escolha sua casa (as já cadastradas ficam opacas), preencha seus dados e crie seu login e senha. O administrador libera seu acesso depois."}</p>
+    <label>${adicional ? "Sua casa" : "Escolha sua casa"}</label>
+    <div class="seletor" id="cad-seletor">${cadastro.casas.map(c =>
+      `<button data-cad-casa="${c.numero}" ${selecionavel(c) ? "" : "disabled"}
+        title="${c.status === "ocupada" ? "Casa já cadastrada" :
+                 c.status === "pendente" ? "Cadastro aguardando liberação" : "Casa livre"}"
+        style="${cadastro.casa === c.numero ? "background:var(--verde);color:#fff" : ""}">${c.numero}</button>`).join("")}
+    </div>
+    <p class="sub" id="cad-casa-escolhida" style="margin-top:8px">
+      ${cadastro.casa ? "Casa escolhida: <strong>" + cadastro.casa + "</strong>"
+        : "Toque no número da sua casa."}</p>
+    ${adicional
+      ? `<p class="sub">Sua casa ainda não aparece como cadastrada?
+           <a href="#" id="cad-trocar-modo">Cadastrar minha casa</a></p>`
+      : `<p class="sub">Minha casa já está cadastrada, quero entrar como morador:
+           <a href="#" id="cad-trocar-modo">clique aqui</a></p>`}
+    <div class="grid">
+      <label>Nome completo <input id="cad-nome" autocomplete="name"></label>
+      <label>Telefone <input id="cad-telefone" inputmode="tel" placeholder="(19) 99999-9999"></label>
+    </div>
+    <div class="grid">
+      <label>Data de nascimento <input id="cad-nasc" type="date"></label>
+      <label>Você é o responsável pelo contrato de locação?
+        <select id="cad-resp"><option value="nao">Não</option>
+        <option value="sim">Sim</option></select></label>
+    </div>
+    <h3>Carros da casa (opcional)</h3>
+    <div id="cad-carros"></div>
+    <button class="btn btn-sec btn-mini" id="cad-add-carro" type="button">+ Adicionar carro</button>
+    <h3>Seu acesso</h3>
+    <div class="grid">
+      <label>Crie seu login <input id="cad-login" autocapitalize="none"
+        placeholder="ex.: casa07maria"></label>
+      <label>Crie sua senha <input id="cad-senha" type="password" autocomplete="new-password"></label>
+    </div>
+    <label>Repita a senha <input id="cad-senha2" type="password" autocomplete="new-password"></label>
+    <p class="sub">Guarde seu login e senha: é com eles que você entra depois que o administrador liberar.</p>
+    <div class="item" style="background:#fdf8ec">
+      <div class="titulo">🔒 Privacidade e LGPD</div>
+      <div style="font-size:14.5px">
+        <p><strong>Quais dados coletamos:</strong> nome, telefone, data de nascimento,
+        número da casa, carros (placa, modelo e cor) e o login que você criar.</p>
+        <p><strong>Para que servem:</strong> organizar e facilitar a comunicação interna
+        do nosso condomínio, que não tem síndico — identificar moradores e veículos,
+        publicar avisos no mural e registrar ocorrências.</p>
+        <p><strong>Quem acessa:</strong> o administrador do aplicativo (Davi) e, dentro
+        do app, os moradores logados veem o mural e as informações importantes.
+        Os dados pessoais da sua casa só são vistos por você e pelo administrador.</p>
+        <p><strong>Participação voluntária:</strong> ninguém é obrigado a se cadastrar.
+        Seus dados <strong>não são vendidos nem compartilhados com terceiros para
+        publicidade</strong>.</p>
+        <p><strong>Seus direitos:</strong> você pode a qualquer momento acessar e
+        corrigir seus dados, pedir a exclusão deles e encerrar sua participação —
+        é só falar com o administrador.</p>
+        <p>Seu cadastro só é ativado depois da liberação do administrador.</p>
+      </div>
+    </div>
+    <label class="check"><input id="cad-lgpd" type="checkbox">
+      Li e estou de acordo com o uso dos meus dados conforme as orientações acima (LGPD).</label>
+    <p class="erro" id="cad-erro"></p>
+    <button class="btn" id="cad-enviar">Enviar cadastro</button>
+    <button class="btn btn-sec" onclick="mostrar('tela-login')">Voltar</button>`;
+  for (const b of document.querySelectorAll("[data-cad-casa]:not(:disabled)"))
+    b.onclick = () => {
+      cadastro.casa = Number(b.dataset.cadCasa);
+      for (const x of document.querySelectorAll("[data-cad-casa]"))
+        x.style.cssText = Number(x.dataset.cadCasa) === cadastro.casa
+          ? "background:var(--verde);color:#fff" : "";
+      $("cad-casa-escolhida").innerHTML =
+        "Casa escolhida: <strong>" + cadastro.casa + "</strong>";
+    };
+  $("cad-trocar-modo").onclick = e => {
+    e.preventDefault();
+    abrirCadastro(adicional ? "casa" : "adicional");
+  };
+  const linhaCarro = () => {
+    const div = document.createElement("div");
+    div.className = "grid cad-carro";
+    div.innerHTML = `
+      <label>Placa <input class="cad-placa" autocapitalize="characters" placeholder="ABC1D23"></label>
+      <label>Modelo <input class="cad-modelo"></label>
+      <label>Cor <input class="cad-cor"></label>`;
+    $("cad-carros").appendChild(div);
+  };
+  linhaCarro();
+  $("cad-add-carro").onclick = () => {
+    if (document.querySelectorAll(".cad-carro").length < 5) linhaCarro();
+  };
+  $("cad-enviar").onclick = enviarCadastro;
+}
+
+async function enviarCadastro() {
+  const erro = m => $("cad-erro").textContent = m;
+  erro("");
+  if (!cadastro.casa) { erro("Escolha sua casa tocando no número dela."); return; }
+  const nome = $("cad-nome").value.trim();
+  if (nome.length < 2) { erro("Informe seu nome completo."); return; }
+  const login = $("cad-login").value.trim().toLowerCase();
+  if (!/^[a-z0-9._-]{3,30}$/.test(login) || login === "admin") {
+    erro("Login inválido: use de 3 a 30 letras minúsculas, números, ponto, hífen ou underline, sem espaços.");
+    return;
+  }
+  const senha = $("cad-senha").value;
+  if (senha.length < 6) { erro("A senha precisa de pelo menos 6 caracteres."); return; }
+  if (senha !== $("cad-senha2").value) { erro("As senhas não conferem."); return; }
+  const veiculos = [...document.querySelectorAll(".cad-carro")].map(div => ({
+    placa: div.querySelector(".cad-placa").value.trim(),
+    modelo: div.querySelector(".cad-modelo").value.trim(),
+    cor: div.querySelector(".cad-cor").value.trim()
+  })).filter(v => v.placa || v.modelo || v.cor);
+  for (const v of veiculos)
+    if (!v.placa || !v.modelo || !v.cor) {
+      erro("Carro incompleto: preencha placa, modelo e cor — ou apague a linha do carro.");
+      return;
+    }
+  if (!$("cad-lgpd").checked) {
+    erro("Para concluir, marque que você leu e está de acordo com as orientações de privacidade (LGPD).");
+    return;
+  }
+  const btn = $("cad-enviar");
+  btn.disabled = true; btn.textContent = "Enviando…";
+  try {
+    await rpc("ct_autocadastro", {
+      p_casa: cadastro.casa, p_modo: cadastro.modo, p_nome: nome,
+      p_telefone: $("cad-telefone").value,
+      p_data_nascimento: $("cad-nasc").value || null,
+      p_responsavel: $("cad-resp").value === "sim",
+      p_login: login, p_senha: senha, p_veiculos: veiculos,
+      p_aceite_lgpd: true });
+    $("cadastro-conteudo").innerHTML = `
+      <h2>✅ Cadastro enviado!</h2>
+      <p>Seu cadastro da <strong>casa ${cadastro.casa}</strong> foi enviado e está
+      <strong>aguardando liberação do administrador</strong>.</p>
+      <p class="sub">Assim que ele liberar, entre nesta mesma página com o login
+      <strong>${esc(login)}</strong> e a senha que você criou.</p>
+      <button class="btn" onclick="mostrar('tela-login')">Voltar para entrar</button>`;
+  } catch (e) {
+    btn.disabled = false; btn.textContent = "Enviar cadastro";
+    const m = String(e.message || e);
+    erro(m.includes("login ja existe")
+        ? "Esse login já está em uso. Escolha outro login."
+      : m.includes("login invalido")
+        ? "Login inválido: use letras minúsculas, números, ponto, hífen ou underline, sem espaços."
+      : m.includes("casa ja cadastrada")
+        ? "Essa casa já está cadastrada. Use a opção \"minha casa já está cadastrada, quero entrar como morador\"."
+      : m.includes("aguardando liberacao")
+        ? "Essa casa já tem um cadastro aguardando liberação do administrador."
+      : m.includes("casa ainda nao cadastrada")
+        ? "Essa casa ainda não está cadastrada. Volte e use \"Cadastrar minha casa\"."
+      : m.includes("casa ja tem responsavel")
+        ? "Essa casa já tem um responsável pelo contrato cadastrado. Marque \"Não\" ou fale com o administrador."
+      : m.includes("placa ja cadastrada")
+        ? "Uma das placas já está cadastrada nessa casa. Confira os carros."
+      : m.includes("aceite lgpd")
+        ? "Para concluir, marque que você leu e está de acordo com as orientações de privacidade (LGPD)."
+      : m.includes("veiculo incompleto")
+        ? "Carro incompleto: preencha placa, modelo e cor."
+      : "Não deu certo: " + m);
+  }
+}
+
+
+// ------------------------------------------------------------ privacidade/LGPD
+const HTML_LGPD = `<div class="item" style="background:#fdf8ec">
+      <div class="titulo">🔒 Privacidade e LGPD</div>
+      <div style="font-size:14.5px">
+        <p><strong>Quais dados coletamos:</strong> nome, telefone, data de nascimento,
+        número da casa, carros (placa, modelo e cor) e o login que você criar.</p>
+        <p><strong>Para que servem:</strong> organizar e facilitar a comunicação interna
+        do nosso condomínio, que não tem síndico — identificar moradores e veículos,
+        publicar avisos no mural e registrar ocorrências.</p>
+        <p><strong>Quem acessa:</strong> o administrador do aplicativo (Davi) e, dentro
+        do app, os moradores logados veem o mural e as informações importantes.
+        Os dados pessoais da sua casa só são vistos por você e pelo administrador.</p>
+        <p><strong>Participação voluntária:</strong> ninguém é obrigado a se cadastrar.
+        Seus dados <strong>não são vendidos nem compartilhados com terceiros para
+        publicidade</strong>.</p>
+        <p><strong>Seus direitos:</strong> você pode a qualquer momento acessar e
+        corrigir seus dados, pedir a exclusão deles e encerrar sua participação —
+        é só falar com o administrador.</p>
+        <p>Seu cadastro só é ativado depois da liberação do administrador.</p>
+      </div>
+    </div>`;
+$("link-lgpd").onclick = e => {
+  e.preventDefault();
+  abrirModal(HTML_LGPD +
+    `<button class="btn btn-sec" onclick="fecharModal()">Fechar</button>`);
+};
+
+// ------------------------------------------------------------ modal
+function abrirModal(html, aoAbrir) {
+  $("modal-corpo").innerHTML = html;
+  $("modal").showModal();
+  if (aoAbrir) aoAbrir();
+}
+function fecharModal() { $("modal").close(); }
+
+iniciar();
+</script>
+</body>
+</html>

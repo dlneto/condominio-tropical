@@ -216,5 +216,14 @@ Ordem de publicação (importante):
    Entre 1 e 5 a assinatura antiga ainda aceita cadastro sem convite
    pela API — não demorar.
 
-Estado em 21/12/2026: código e SQL preparados localmente; nada
-publicado nem executado ainda.
+Estado em 21/12/2026: PASSO 1 executado no Supabase ("Success. No
+rows returned"; ct_autocadastro 2x, ct_gerar_convite 1x,
+ct_validar_convite 1x, convite_grupo vazia) e página nova publicada
+no commit cb9a57418fde1fa0f1f73ad3ad8ffa978dedc1a3, verificada ao
+vivo: sem ?convite= (ou com código falso) o cadastro não aparece e
+fica só o login com o aviso do link do grupo; ct_validar_convite
+retorna false para código falso/vazio; ct_autocadastro novo sem
+convite válido retorna "convite inválido" sem criar cadastro.
+Faltam os passos 3 (gerar o primeiro código no dashboard e postar
+no grupo), 4 (teste controlado pelo link) e 5 (PASSO 2: drop da
+assinatura antiga) — não demorar entre eles.

@@ -227,3 +227,10 @@ convite válido retorna "convite inválido" sem criar cadastro.
 Faltam os passos 3 (gerar o primeiro código no dashboard e postar
 no grupo), 4 (teste controlado pelo link) e 5 (PASSO 2: drop da
 assinatura antiga) — não demorar entre eles.
+
+Atualização 21/12/2026 (manhã): primeiro código gerado pelo Davi no
+dashboard; PASSO 2 executado e conferido (ct_autocadastro uma única
+vez). Seção "🔗 Link de convite do grupo" movida para o topo da aba
+Casas do admin (logo abaixo do resumo "Dashboard · 37 casas"), commit
+01382da7ef471277605c5d2b6b3218b52cee5e88 — só reorganização de tela,
+não invalida o link já gerado.

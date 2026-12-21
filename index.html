@@ -522,22 +522,7 @@ function desenharCasas() {
     <p class="sub">${cadastradas} de 37 casas cadastradas ·
       ${painel.casas.reduce((n, c) => n + c.moradores.filter(m => !m.pendente).length, 0)} moradores ·
       ${painel.casas.reduce((n, c) => n + c.veiculos.filter(v => !v.pendente).length, 0)} veículos</p>
-    <input class="busca" id="busca" type="search"
-      placeholder="Buscar por morador, telefone ou placa…">
-    <button class="btn" id="btn-cadastrar-casa">Cadastrar casa</button>
-    <div class="casas" id="grade" style="margin-top:16px"></div>
-    <div class="item" style="margin-top:20px">
-      <h3 style="margin-top:0">🔑 Senhas</h3>
-      <p class="sub"><strong>Minha senha de administrador:</strong> troque a
-      senha do login <strong>admin</strong> quando precisar (pede a senha
-      atual e encerra as outras sessões de administrador).</p>
-      <button class="btn btn-sec" id="btn-senha-admin">Trocar minha senha de administrador</button>
-      <p class="sub" style="margin-bottom:0">Para mexer na senha de uma
-      moradora, abra a casa dela: lá você pode <strong>definir uma nova
-      senha</strong> para ela, gerar um <strong>código de redefinição</strong>
-      ou redefinir para a senha inicial.</p>
-    </div>
-    <div class="item" style="margin-top:20px">
+    <div class="item" style="margin:16px 0 20px">
       <h3 style="margin-top:0">🔗 Link de convite do grupo</h3>
       <p class="sub">O cadastro de novas casas só funciona pelo
       <strong>link secreto postado no grupo de WhatsApp do condomínio</strong>.
@@ -555,7 +540,23 @@ function desenharCasas() {
         <button class="btn" id="btn-copiar-convite">Copiar link</button>
         <p class="ok" id="convite-ok"></p>
       </div>
-    </div>`;
+    </div>
+    <input class="busca" id="busca" type="search"
+      placeholder="Buscar por morador, telefone ou placa…">
+    <button class="btn" id="btn-cadastrar-casa">Cadastrar casa</button>
+    <div class="casas" id="grade" style="margin-top:16px"></div>
+    <div class="item" style="margin-top:20px">
+      <h3 style="margin-top:0">🔑 Senhas</h3>
+      <p class="sub"><strong>Minha senha de administrador:</strong> troque a
+      senha do login <strong>admin</strong> quando precisar (pede a senha
+      atual e encerra as outras sessões de administrador).</p>
+      <button class="btn btn-sec" id="btn-senha-admin">Trocar minha senha de administrador</button>
+      <p class="sub" style="margin-bottom:0">Para mexer na senha de uma
+      moradora, abra a casa dela: lá você pode <strong>definir uma nova
+      senha</strong> para ela, gerar um <strong>código de redefinição</strong>
+      ou redefinir para a senha inicial.</p>
+    </div>
+`;
   const grade = filtro => {
     const f = (filtro || "").toLowerCase().replace(/[^a-z0-9]/g, "");
     $("grade").innerHTML = painel.casas.filter(c => {

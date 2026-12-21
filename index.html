@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
-<title>Condomínio Tropical</title>
+<title>Condomínio Vila Tropical</title>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#1d5c46">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
@@ -73,7 +73,7 @@ footer{text-align:center;color:var(--suave);font-size:13.5px;padding:0 16px 40px
 </head>
 <body>
 <header>
-  <h1>🌴 Condomínio Tropical</h1>
+  <h1>🌴 Condomínio Vila Tropical</h1>
   <p>Administração de moradores · 37 casas</p>
 </header>
 <main>
@@ -149,7 +149,7 @@ footer{text-align:center;color:var(--suave);font-size:13.5px;padding:0 16px 40px
       <p><strong>iPhone (Safari):</strong> abra este link no Safari, toque no botão
       <strong>Compartilhar</strong> (quadrado com seta para cima) e escolha
       <strong>"Adicionar à Tela de Início"</strong>. Confirme em "Adicionar".</p>
-      <p class="sub">Pronto: o ícone do Condomínio Tropical fica na tela do celular,
+      <p class="sub">Pronto: o ícone do Condomínio Vila Tropical fica na tela do celular,
       igual a um aplicativo, e abre direto nesta página.</p>
     </div>
   </details>
@@ -207,7 +207,7 @@ footer{text-align:center;color:var(--suave);font-size:13.5px;padding:0 16px 40px
 </section>
 
 </main>
-<footer>Condomínio Tropical · acesso restrito aos moradores e à administração ·
+<footer>Condomínio Vila Tropical · acesso restrito aos moradores e à administração ·
 <a href="#" id="link-lgpd">Privacidade e LGPD</a></footer>
 
 <dialog id="modal"><div class="modal-corpo" id="modal-corpo"></div></dialog>
@@ -222,6 +222,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c =>
   ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 let token = localStorage.getItem("ct_token") || "";
+let senhaLoginAtual = ""; // só em memória, para a troca obrigatória
 let sessao = null;      // {tipo, nome, casa}
 let painel = null;      // dados do ct_painel
 let aba = "casas";      // casas | mural | informacoes | ocorrencias
@@ -398,6 +399,7 @@ async function entrar() {
     const r = await rpc("ct_login", {
       p_login: $("login-usuario").value, p_senha: $("login-senha").value });
     token = r.token; localStorage.setItem("ct_token", token);
+    senhaLoginAtual = $("login-senha").value;
     sessao = { tipo: r.tipo, nome: r.nome, casa: r.casa };
     if (r.precisa_trocar_senha) { mostrar("tela-troca"); return; }
     await carregarPainel(); mostrar("tela-app"); desenhar();
@@ -413,8 +415,11 @@ $("troca-btn").onclick = async () => {
   if (n1.length < 6) { $("troca-erro").textContent = "Use pelo menos 6 caracteres."; return; }
   if (n1 !== n2) { $("troca-erro").textContent = "As senhas não conferem."; return; }
   try {
+    // A senha atual pode ser a inicial ou uma temporária definida pelo
+    // administrador; usar a que acabou de entrar, nunca uma fixa.
     await rpc("ct_trocar_senha",
-      { p_token: token, p_atual: "TROPICAL-MUDAR", p_nova: n1 });
+      { p_token: token, p_atual: senhaLoginAtual || "TROPICAL-MUDAR", p_nova: n1 });
+    senhaLoginAtual = "";
     await carregarPainel(); mostrar("tela-app"); desenhar();
     okApp("Senha trocada. Bem-vindo(a)!");
   } catch (e) { $("troca-erro").textContent = "Não deu certo: " + e.message; }

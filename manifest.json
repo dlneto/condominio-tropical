@@ -1,7 +1,7 @@
 {
-  "name": "Condomínio Tropical",
-  "short_name": "Tropical",
-  "description": "Administração de moradores do Condomínio Tropical: casas, mural, informações importantes e ocorrências.",
+  "name": "Condomínio Vila Tropical",
+  "short_name": "Vila Tropical",
+  "description": "Administração de moradores do Condomínio Vila Tropical: casas, mural, informações importantes e ocorrências.",
   "lang": "pt-BR",
   "start_url": ".",
   "scope": ".",

@@ -1,4 +1,4 @@
-# Condomínio Tropical
+# Condomínio Vila Tropical
 
 App de administração de moradores do condomínio: 37 casas alugadas,
 moradores agrupados por casa (nome, telefone, data de nascimento com idade
@@ -131,7 +131,7 @@ inicial" ou "Instalar app". Confirme em "Instalar"/"Adicionar".
 (quadrado com seta para cima) e escolha "Adicionar à Tela de Início".
 Confirme em "Adicionar".
 
-Pronto: o ícone do Condomínio Tropical fica na tela do celular, igual a
+Pronto: o ícone do Condomínio Vila Tropical fica na tela do celular, igual a
 um aplicativo. Essas instruções também estão na própria página, na tela
 inicial, em "Instale no celular".
 

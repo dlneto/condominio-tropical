@@ -1,4 +1,4 @@
-# Condomínio Tropical — publicação (GitHub Pages + Supabase)
+# Condomínio Vila Tropical — publicação (GitHub Pages + Supabase)
 
 Estado em 20/12/2026: repo `dlneto/condominio-tropical` criado pelo Davi
 (público, acessível pela integração do Muse) e projeto Supabase
@@ -112,7 +112,7 @@ credencial de envio disponível no ambiente, e nenhuma foi inventada:
    logado como dlneto, na pasta do repo):
    - `supabase functions deploy redefinir-senha`
    - `supabase secrets set RESEND_API_KEY=<chave do Resend>`
-   - `supabase secrets set EMAIL_FROM="Condomínio Tropical <nao-responda@seudominio.com.br>"`
+   - `supabase secrets set EMAIL_FROM="Condomínio Vila Tropical <nao-responda@seudominio.com.br>"`
    - (opcional) `supabase secrets set APP_URL=https://dlneto.github.io/condominio-tropical/`
    A `SUPABASE_URL` e a `SUPABASE_SERVICE_ROLE_KEY` a função já recebe
    automaticamente do Supabase — a service_role fica só lá dentro,
@@ -256,3 +256,15 @@ Ordem de publicação:
    então a ordem 1–3 não quebra o app no intervalo.
 4. Verificar com consulta SQL (telefone conhecido da lista x
    inventado) sem criar cadastro de teste.
+
+## Renomeação e correção da troca de senha (21/12/2026)
+
+A pedido do Davi, o nome exibido passou a "Condomínio Vila Tropical"
+(título, cabeçalho, rodapé, manifest, docs). Link, repositório, slug
+e projeto Supabase continuam `condominio-tropical`; senha inicial e
+prefixo do código de convite não mudaram. Na mesma publicação entrou
+a correção da troca obrigatória de senha: a tela "Troque sua senha"
+passa a usar a senha digitada no login (guardada só em memória) como
+senha atual, em vez de sempre enviar a inicial fixa — sem isso, quem
+recebia senha temporária definida pelo admin travava com
+"nao autorizado".

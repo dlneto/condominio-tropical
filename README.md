@@ -215,3 +215,29 @@ cadastro controlado; 5) executar o PASSO 2 de `convite-grupo.sql`
 (drop da assinatura de `ct_autocadastro` sem convite). Entre 1 e 5 a
 assinatura antiga ainda aceita cadastro sem convite pela API — não
 demorar.
+
+## Conferência de telefone do grupo (21/12/2026)
+
+Camada a mais, aprovada pelo Davi: como o link secreto só é postado
+no grupo de WhatsApp, o telefone informado no autocadastro é
+conferido no servidor contra a lista de telefones dos participantes
+do grupo (tabela `telefones_grupo`: só número normalizado e casa da
+tag, sem nomes; RLS sem políticas). O resultado fica gravado no
+cadastro pendente (`telefone_no_grupo`, `telefone_grupo_casa`) e o
+dashboard do admin mostra, em "Cadastros aguardando liberação":
+"✅ Telefone consta no grupo do WhatsApp (casa X)" — com alerta extra
+se a tag indicar casa diferente da do cadastro — ou "⚠️ Telefone NÃO
+consta no grupo — confira antes de aprovar".
+
+É **alerta, não bloqueio**: a lista veio de capturas do grupo e pode
+não ter todo mundo, e a pessoa pode informar outro número; cadastro
+fora da lista entra como pendente do mesmo jeito e quem decide é o
+admin. O morador não vê o resultado da conferência.
+
+Nenhum telefone fica neste repositório nem na página: `schema.sql` e
+`telefones-grupo.sql` têm só estrutura e funções. A carga da lista é
+feita direto no banco, a partir de arquivo privado fora do repo;
+para atualizar a lista (planilha nova do grupo), gerar nova carga e
+executar no SQL Editor (upsert por telefone normalizado).
+Normalização: só dígitos, sem DDI 55 e sem zero de tronco
+(DDD+número); internacional fica como está.

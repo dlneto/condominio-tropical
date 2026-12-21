@@ -262,6 +262,28 @@ function okApp(msg) {
   setTimeout(() => $("app-ok").textContent = "", 5000);
 }
 
+// selo da conferência do telefone contra a lista do grupo de WhatsApp
+// (só no dashboard do admin, nos cadastros aguardando liberação).
+// Alerta, não bloqueio: quem decide aprovar é o administrador.
+function seloTelefoneGrupo(m) {
+  if (!("telefone_no_grupo" in m)) return ""; // banco ainda sem a conferência
+  if (m.telefone_no_grupo === true) {
+    const tag = m.telefone_grupo_casa
+      ? " (casa " + m.telefone_grupo_casa + ")" : "";
+    const divergente = m.telefone_grupo_casa &&
+      Number(m.telefone_grupo_casa) !== Number(m.casa)
+      ? `<div class="meta">⚠️ A tag do grupo indica a casa ${m.telefone_grupo_casa}, mas o cadastro é para a casa ${m.casa} — confira antes de aprovar.</div>`
+      : "";
+    return `<div class="meta">✅ Telefone consta no grupo do WhatsApp${tag}</div>` + divergente;
+  }
+  if (m.telefone_no_grupo === false) {
+    return m.telefone
+      ? `<div class="meta">⚠️ Telefone NÃO consta no grupo do WhatsApp — confira antes de aprovar.</div>`
+      : `<div class="meta">⚠️ Sem telefone informado — não foi possível conferir no grupo do WhatsApp.</div>`;
+  }
+  return `<div class="meta">ℹ️ Cadastro anterior à conferência de telefone do grupo.</div>`;
+}
+
 function idade(dataNasc) {
   if (!dataNasc) return null;
   const n = new Date(dataNasc + "T12:00:00"), h = new Date();
@@ -508,6 +530,7 @@ function desenharCasas() {
           login: <strong>${esc(m.login || "—")}</strong>${m.email ? " · ✉️ " + esc(m.email) : ""} ·
           enviado em ${fmtQuando(m.criado_em)}${m.aceite_lgpd_em
             ? " · aceite LGPD em " + fmtQuando(m.aceite_lgpd_em) : ""}</div>
+        ${seloTelefoneGrupo(m)}
         ${m.veiculos.length ? `<div class="meta">Veículo(s): ${m.veiculos.map(v =>
           esc(fmtPlaca(v.placa)) + " (" + esc(v.modelo) + ", " + esc(v.cor) + ")").join(" · ")}</div>` : ""}
         <div class="acoes">

@@ -234,3 +234,25 @@ vez). Seção "🔗 Link de convite do grupo" movida para o topo da aba
 Casas do admin (logo abaixo do resumo "Dashboard · 37 casas"), commit
 01382da7ef471277605c5d2b6b3218b52cee5e88 — só reorganização de tela,
 não invalida o link já gerado.
+
+## Conferência de telefone do grupo (21/12/2026)
+
+Alerta no dashboard (sem bloquear cadastro): telefone do
+autocadastro conferido no servidor contra `telefones_grupo`
+(número normalizado + casa da tag, sem nomes, RLS sem políticas);
+resultado em `moradores.telefone_no_grupo`/`telefone_grupo_casa`,
+mostrado só ao admin nos cadastros aguardando liberação.
+
+Ordem de publicação:
+
+1. Executar `telefones-grupo.sql` inteiro no SQL Editor do Supabase
+   (estrutura e funções; nenhum telefone no arquivo).
+2. Executar a **carga privada** dos telefones da planilha do grupo
+   (arquivo fora do repositório, nunca publicar) e conferir a
+   contagem retornada.
+3. Publicar a página nova (`index.html`, `schema.sql`,
+   `telefones-grupo.sql`, docs) no GitHub Pages. A página tolera o
+   banco ainda sem a conferência (sem o campo, nenhum selo aparece),
+   então a ordem 1–3 não quebra o app no intervalo.
+4. Verificar com consulta SQL (telefone conhecido da lista x
+   inventado) sem criar cadastro de teste.

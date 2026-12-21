@@ -72,6 +72,13 @@ alter table public.moradores add column if not exists aceite_lgpd_em timestamptz
 alter table public.moradores add column if not exists email text;
 create unique index if not exists moradores_email_unico
   on public.moradores (lower(email)) where email is not null;
+-- conferência do telefone contra a lista do grupo de WhatsApp
+-- (21/12/2026): preenchida no autocadastro; null = cadastro anterior
+-- à conferência ou manual. Alerta para o admin, nunca bloqueio.
+alter table public.moradores
+  add column if not exists telefone_no_grupo boolean;
+alter table public.moradores
+  add column if not exists telefone_grupo_casa int;
 
 -- um único responsável pelo contrato por casa
 create unique index if not exists moradores_um_responsavel_por_casa
@@ -409,6 +416,8 @@ begin
         'responsavel_contrato', m.responsavel_contrato, 'login', m.login,
         'email', m.email, 'aceite_lgpd_em', m.aceite_lgpd_em,
         'criado_em', m.criado_em,
+        'telefone_no_grupo', m.telefone_no_grupo,
+        'telefone_grupo_casa', m.telefone_grupo_casa,
         'veiculos', coalesce((
           select jsonb_agg(jsonb_build_object(
             'id', v.id, 'placa', v.placa, 'modelo', v.modelo, 'cor', v.cor)
@@ -1023,6 +1032,56 @@ begin
   return v_codigo;
 end $$;
 
+-- --------------------------------------- telefones do grupo (WhatsApp)
+-- Camada a mais de segurança (21/12/2026): o link secreto só é postado
+-- no grupo, então quem se cadastra deveria ser alguém do grupo. O
+-- telefone do autocadastro é conferido contra esta lista e o resultado
+-- fica no cadastro pendente para o admin ver no dashboard. É ALERTA,
+-- não bloqueio, e o morador não vê o resultado. Só número normalizado
+-- e casa da tag (sem nomes); RLS ligado, nenhuma política pública.
+-- A carga dos telefones é feita à parte, direto no banco: nenhum
+-- telefone fica neste arquivo nem no repositório.
+create table if not exists public.telefones_grupo (
+  telefone_normalizado text primary key
+    check (telefone_normalizado ~ '^[0-9]{10,15}$'),
+  casa int references public.casas(numero),
+  atualizado_em timestamptz not null default now()
+);
+alter table public.telefones_grupo enable row level security;
+
+-- normaliza para comparação: só dígitos; tira DDI 55 (12/13 dígitos
+-- viram DDD+número) e zero de tronco. Internacional fica como está.
+create or replace function public.ct_normalizar_telefone(p_telefone text)
+returns text language plpgsql immutable set search_path = public as $$
+declare v text := regexp_replace(coalesce(p_telefone,''), '[^0-9]', '', 'g');
+begin
+  if v = '' then return null; end if;
+  if char_length(v) in (12,13) and left(v,2) = '55' then
+    v := substr(v,3);
+  elsif char_length(v) in (11,12) and left(v,1) = '0' then
+    v := substr(v,2);
+  end if;
+  return v;
+end $$;
+
+-- confere um telefone contra a lista do grupo:
+-- {no_grupo: boolean, casa: int|null} (casa = tag no grupo, se houver)
+create or replace function public.ct_conferir_telefone_grupo(p_telefone text)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare v_norm text := public.ct_normalizar_telefone(p_telefone);
+        v_casa int;
+begin
+  if v_norm is null then
+    return jsonb_build_object('no_grupo', false, 'casa', null);
+  end if;
+  select casa into v_casa from public.telefones_grupo
+   where telefone_normalizado = v_norm;
+  if not found then
+    return jsonb_build_object('no_grupo', false, 'casa', null);
+  end if;
+  return jsonb_build_object('no_grupo', true, 'casa', v_casa);
+end $$;
+
 -- ------------------------------------------------- proteção anti-rajada
 -- Implantada em 20/12/2026 após rajada automatizada de 30 cadastros de
 -- teste ("Teste ChaosMonkey N") pelo autocadastro público.
@@ -1087,7 +1146,7 @@ declare
   v_email text := lower(trim(coalesce(p_email,'')));
   v_sal text := encode(extensions.gen_random_bytes(16), 'hex');
   v_id uuid; v_ocupada boolean; v jsonb; v_placa text; v_qtd int;
-  v_resposta text;
+  v_resposta text; v_conf jsonb;
 begin
   -- link secreto do grupo: sem convite válido, nada mais é avaliado
   if not public.ct_validar_convite(p_convite) then
@@ -1128,14 +1187,17 @@ begin
   if exists (select 1 from public.moradores
        where casa = p_casa and pendente) then
     raise exception 'casa com cadastro aguardando liberacao'; end if;
+  -- conferência do telefone contra o grupo (alerta p/ o admin, sem bloquear)
+  v_conf := public.ct_conferir_telefone_grupo(p_telefone);
   insert into public.moradores
     (casa, nome, telefone, data_nascimento, responsavel_contrato,
      login, email, sal, senha_hash, ativo, precisa_trocar_senha, pendente,
-     origem, aceite_lgpd_em)
+     origem, aceite_lgpd_em, telefone_no_grupo, telefone_grupo_casa)
   values (p_casa, trim(p_nome), nullif(trim(coalesce(p_telefone,'')),''),
           p_data_nascimento, true, v_login, v_email, v_sal,
           public.ct_hash(v_sal, p_senha), false, false, true, 'autocadastro',
-          now())
+          now(), (v_conf->>'no_grupo')::boolean,
+          (v_conf->>'casa')::int)
   returning id into v_id;
   v_qtd := case when jsonb_typeof(coalesce(p_veiculos,'[]'::jsonb)) = 'array'
              then jsonb_array_length(p_veiculos) else 0 end;
@@ -1259,6 +1321,8 @@ revoke execute on function public.ct_nova_sessao(text,uuid) from public, anon, a
 revoke execute on function public.ct_mural_limpar() from public, anon, authenticated;
 revoke execute on function public.ct_autor(text,uuid) from public, anon, authenticated;
 revoke execute on function public.ct_proteger_autocadastro(text,text) from public, anon, authenticated;
+revoke execute on function public.ct_normalizar_telefone(text) from public, anon, authenticated;
+revoke execute on function public.ct_conferir_telefone_grupo(text) from public, anon, authenticated;
 -- token de redefinição por e-mail: só a Edge Function (service_role)
 revoke execute on function public.ct_criar_token_redefinicao(text)
   from public, anon, authenticated;

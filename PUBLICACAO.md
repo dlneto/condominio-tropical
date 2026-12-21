@@ -178,8 +178,43 @@ cadastro controlado; 4) executar o PASSO 2 do arquivo (drop da
 assinatura antiga sem desafio). Entre 1 e 4 a página antiga continua
 funcionando, mas sem captcha — por isso o passo 4 não deve demorar.
 
-Estado em 20/12/2026 à noite: passos 1 e 2 feitos (SQL executado;
-página publicada no commit aeda8b6). Teste controlado com resposta
-errada foi recusado pelo rate-limit ("muitos cadastros recentes").
-PENDENTE: passo 4/PASSO 2 — executar no SQL Editor:
-`drop function if exists public.ct_autocadastro(int,text,text,date,text,text,text,jsonb,boolean);`
+Estado em 20/12/2026 à noite: passos 1, 2 e 4 feitos (SQL executado;
+página publicada no commit aeda8b6; PASSO 2 executado e conferido —
+`ct_autocadastro` aparece uma única vez). Teste controlado com
+resposta errada foi recusado pelo rate-limit ("muitos cadastros
+recentes"). Mesmo assim entraram cadastros falsos plausíveis — daí o
+link secreto abaixo.
+
+## Link secreto de convite do grupo (21/12/2026)
+
+Cadastro novo só pelo link com `?convite=CODIGO` postado no grupo de
+WhatsApp do condomínio. Sem código válido, a página mostra só o
+login e um aviso; a RPC `ct_autocadastro` também recusa sem convite
+válido, antes de qualquer outra validação. No banco fica só o hash
+SHA-256 do código (tabela `convite_grupo`, linha única, RLS sem
+políticas); nenhum código em texto puro na página ou no repo.
+
+Ordem de publicação (importante):
+
+1. Executar o **PASSO 1 de `convite-grupo.sql`** no SQL Editor do
+   Supabase (cria `convite_grupo`, `ct_validar_convite`,
+   `ct_gerar_convite` e a nova assinatura de `ct_autocadastro` com
+   `p_convite`; não altera moradores). A página antiga continua
+   funcionando pela assinatura antiga até o passo 5.
+2. Publicar a página nova (`index.html`, `schema.sql`, docs e
+   `convite-grupo.sql`) no GitHub Pages.
+3. Entrar como admin e gerar o **primeiro código** no dashboard,
+   seção "🔗 Link de convite do grupo" → "Gerar novo link", copiar o
+   link e postar no grupo. **Até esse momento ninguém se cadastra**
+   pela página nova (sem código configurado, a validação retorna
+   false) — intervalo curto e desejado; login de quem já tem conta
+   segue normal. O link só aparece na hora de gerar; se perder,
+   gerar outro (o anterior morre na hora).
+4. Testar um cadastro controlado pelo link e conferir no dashboard.
+5. Executar o **PASSO 2 de `convite-grupo.sql`**:
+   `drop function if exists public.ct_autocadastro(int,text,text,date,text,text,text,jsonb,boolean,uuid,text,text);`
+   Entre 1 e 5 a assinatura antiga ainda aceita cadastro sem convite
+   pela API — não demorar.
+
+Estado em 21/12/2026: código e SQL preparados localmente; nada
+publicado nem executado ainda.

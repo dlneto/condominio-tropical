@@ -134,7 +134,11 @@ footer{text-align:center;color:var(--suave);font-size:13.5px;padding:0 16px 40px
   <h3 style="margin-top:14px">Ainda não tem acesso?</h3>
   <p class="sub">A participação é voluntária. <strong>Só a responsável pelo contrato</strong> se cadastra
   e cria o login da casa; depois da liberação do administrador, ela cadastra os demais moradores dentro do app.</p>
-  <button class="btn" id="btn-autocadastro">Sou responsável pelo contrato da minha casa</button>
+  <p class="sub oculto" id="convite-aviso">🔒 O cadastro de novas casas é feito pelo
+  <strong>link de convite compartilhado no grupo de WhatsApp do condomínio</strong>.
+  Abra o app por esse link para se cadastrar. Se você não tem o link, fale com o
+  administrador (Davi).</p>
+  <button class="btn oculto" id="btn-autocadastro">Sou responsável pelo contrato da minha casa</button>
   <details style="margin-top:18px">
     <summary style="cursor:pointer;font-weight:600;color:var(--verde)">📱 Instale no celular (salvar como aplicativo)</summary>
     <div style="font-size:14.5px;margin-top:8px">
@@ -283,7 +287,22 @@ function fmtPlaca(p) {
 
 // ------------------------------------------------------------ entrada
 let tokenRedefinicao = new URLSearchParams(location.search).get("reset") || "";
+// Link secreto do grupo: o cadastro novo só aparece para quem abre o
+// app pelo link com ?convite=CODIGO válido (conferido no servidor).
+// Sem código válido, a tela de entrada mostra só o login e um aviso.
+let codigoConvite = new URLSearchParams(location.search).get("convite") || "";
+let conviteValido = false;
+async function prepararConvite() {
+  if (codigoConvite) {
+    try { conviteValido = (await rpc("ct_validar_convite",
+      { p_codigo: codigoConvite })) === true; }
+    catch (e) { conviteValido = false; }
+  }
+  $("btn-autocadastro").classList.toggle("oculto", !conviteValido);
+  $("convite-aviso").classList.toggle("oculto", conviteValido);
+}
 async function iniciar() {
+  prepararConvite();
   if (SUPABASE_URL.includes("__") || SUPABASE_ANON_KEY.includes("__")) {
     mostrar("tela-config"); return;
   }
@@ -517,6 +536,25 @@ function desenharCasas() {
       moradora, abra a casa dela: lá você pode <strong>definir uma nova
       senha</strong> para ela, gerar um <strong>código de redefinição</strong>
       ou redefinir para a senha inicial.</p>
+    </div>
+    <div class="item" style="margin-top:20px">
+      <h3 style="margin-top:0">🔗 Link de convite do grupo</h3>
+      <p class="sub">O cadastro de novas casas só funciona pelo
+      <strong>link secreto postado no grupo de WhatsApp do condomínio</strong>.
+      Quem abre o app sem esse link vê só a tela de entrada, sem formulário
+      de cadastro. Gere um link novo quando quiser — por exemplo, se o
+      anterior vazar para fora do grupo: <strong>o link anterior para de
+      funcionar na hora</strong>.</p>
+      <p class="sub">Por segurança, só uma versão embaralhada do código fica
+      guardada: <strong>o link só aparece aqui na hora de gerar</strong>.
+      Copie e poste no grupo em seguida; se perder, é só gerar outro.</p>
+      <button class="btn btn-sec" id="btn-gerar-convite">Gerar novo link</button>
+      <div id="convite-gerado" class="oculto" style="margin-top:12px">
+        <label>Link de convite (copie e poste no grupo)
+          <input id="convite-link" readonly></label>
+        <button class="btn" id="btn-copiar-convite">Copiar link</button>
+        <p class="ok" id="convite-ok"></p>
+      </div>
     </div>`;
   const grade = filtro => {
     const f = (filtro || "").toLowerCase().replace(/[^a-z0-9]/g, "");
@@ -541,6 +579,35 @@ function desenharCasas() {
   grade("");
   $("busca").oninput = e => grade(e.target.value);
   $("btn-senha-admin").onclick = abrirTrocarMinhaSenha;
+  $("btn-gerar-convite").onclick = async () => {
+    if (!confirm("Gerar um novo link de convite do grupo?\n\n" +
+        "O link anterior para de funcionar na hora. Depois de gerar, " +
+        "copie o link novo e poste no grupo do WhatsApp.")) return;
+    const btn = $("btn-gerar-convite");
+    btn.disabled = true; btn.textContent = "Gerando…";
+    try {
+      const codigo = await rpc("ct_gerar_convite", { p_token: token });
+      $("convite-link").value =
+        location.origin + location.pathname + "?convite=" + codigo;
+      $("convite-gerado").classList.remove("oculto");
+      $("convite-ok").textContent =
+        "Link novo gerado. Copie agora e poste no grupo — ele não fica guardado aqui.";
+    } catch (e) {
+      const m = String(e && e.message || e);
+      erroApp(m.includes("ct_gerar_convite") || m.includes("Could not find the function")
+        ? new Error("esta função ainda não foi ativada no banco de dados.")
+        : e);
+    } finally {
+      btn.disabled = false; btn.textContent = "Gerar novo link";
+    }
+  };
+  $("btn-copiar-convite").onclick = async () => {
+    const campo = $("convite-link");
+    campo.select();
+    try { await navigator.clipboard.writeText(campo.value); }
+    catch (e) { document.execCommand("copy"); }
+    $("convite-ok").textContent = "Link copiado! Agora é só colar no grupo do WhatsApp.";
+  };
   for (const b of document.querySelectorAll("[data-aprovar]"))
     b.onclick = async () => {
       const m = pendentes.find(x => x.id === b.dataset.aprovar);
@@ -1151,6 +1218,7 @@ let cadastro = { casa: null, casas: [], desafio: null };
 $("btn-autocadastro").onclick = () => abrirCadastro();
 
 async function abrirCadastro() {
+  if (!conviteValido) { mostrar("tela-login"); return; }
   cadastro = { casa: null, casas: [], desafio: null };
   mostrar("tela-cadastro");
   $("cadastro-conteudo").innerHTML =
@@ -1323,7 +1391,8 @@ async function enviarCadastro() {
       p_aceite_lgpd: true,
       p_desafio_id: cadastro.desafio ? cadastro.desafio.id : null,
       p_desafio_resposta: desafioResposta,
-      p_honeypot: $("cad-site").value });
+      p_honeypot: $("cad-site").value,
+      p_convite: codigoConvite });
     $("cadastro-conteudo").innerHTML = `
       <h2>✅ Cadastro enviado!</h2>
       <p>Seu cadastro da <strong>casa ${cadastro.casa}</strong> foi enviado e está
@@ -1341,7 +1410,9 @@ async function enviarCadastro() {
       $("cad-desafio").value = "";
     } catch (_) {}
     const m = String(e.message || e);
-    erro(m.includes("email ja existe")
+    erro(m.includes("convite")
+        ? "Este link de convite não vale mais (o administrador pode ter gerado um novo). Abra o link mais recente postado no grupo do condomínio ou fale com o administrador (Davi)."
+      : m.includes("email ja existe")
         ? "Esse e-mail já está cadastrado. Use outro e-mail ou entre com seu login."
       : m.includes("email invalido")
         ? "Informe um e-mail válido."

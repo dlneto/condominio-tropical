@@ -166,14 +166,52 @@ Limitações honestas: a continha é simples de propósito (moradores
 pouco técnicos no celular) — um script determinado que leia a pergunta
 consegue responder; quem segura rajada de verdade é o rate-limit +
 pausa por pendentes + aprovação manual do admin (nenhum autocadastro
-acessa sem liberação). Não há captcha de terceiro nem código de
-convite, para não criar atrito nem depender de conta nova.
+acessa sem liberação). Não há captcha de terceiro, para não depender
+de conta nova.
 
 Publicação: executar `protecao-autocadastro.sql` no Supabase ANTES de
 publicar a página nova; depois de testar, executar o PASSO 2 do mesmo
 arquivo para remover a assinatura antiga sem desafio.
 
-Estado em 20/12/2026 à noite: SQL passo 1 executado no Supabase e
-página nova publicada (commit aeda8b6). Falta o PASSO 2 (drop da
-assinatura antiga de `ct_autocadastro` sem desafio) — enquanto ele não
-roda, a porta antiga sem captcha continua existindo na API.
+Estado em 20/12/2026 à noite: SQL passo 1 executado, página publicada
+(commit aeda8b6) e PASSO 2 executado (assinatura antiga sem desafio
+removida e conferida). Mesmo assim entraram cadastros falsos
+plausíveis, com dados inventados com cara de gente — daí o link
+secreto abaixo.
+
+## Link secreto de convite do grupo (21/12/2026)
+
+Decisão do Davi: cadastro novo **só pelo link postado no grupo de
+WhatsApp do condomínio**, ex.
+`https://dlneto.github.io/condominio-tropical/?convite=TROPICAL-XXXXXX`.
+Quem abre o app sem código válido vê só o login (quem já tem conta
+entra normalmente) e um aviso de que o cadastro é pelo link do grupo;
+o formulário nem aparece.
+
+- O código **não fica na página nem no repositório**: no banco
+  (tabela `convite_grupo`, linha única, RLS sem políticas) fica só o
+  hash SHA-256. A página confere o código da URL pela RPC
+  `ct_validar_convite` (devolve só true/false) e a RPC
+  `ct_autocadastro` valida o convite **antes de qualquer outra
+  coisa** — vale também para chamada direta na API. Continha,
+  honeypot, rate-limit e aprovação do admin continuam como camadas
+  extras.
+- No dashboard há a seção "🔗 Link de convite do grupo" com o botão
+  "Gerar novo link" (RPC `ct_gerar_convite`, só admin): gera código
+  aleatório `TROPICAL-XXXXXX` (6 caracteres sem ambíguos 0/O/1/I),
+  grava só o hash substituindo o anterior — **o link antigo morre na
+  hora** — e mostra o link completo uma única vez, com botão copiar.
+  Se perder, gera outro. Se cadastro falso voltar a entrar, o link
+  vazou de dentro do grupo: gera um novo e posta de novo.
+- **Até existir um código configurado, ninguém se cadastra** pela
+  página nova (`ct_validar_convite` retorna false) — comportamento
+  desejado no intervalo curto até o admin gerar o primeiro código;
+  o login de quem já tem conta não é afetado.
+
+Ordem de publicação: 1) executar o PASSO 1 de `convite-grupo.sql` no
+Supabase; 2) publicar a página nova; 3) entrar como admin, gerar o
+primeiro código no dashboard e postar o link no grupo; 4) testar um
+cadastro controlado; 5) executar o PASSO 2 de `convite-grupo.sql`
+(drop da assinatura de `ct_autocadastro` sem convite). Entre 1 e 5 a
+assinatura antiga ainda aceita cadastro sem convite pela API — não
+demorar.

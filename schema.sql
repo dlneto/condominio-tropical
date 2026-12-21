@@ -955,6 +955,8 @@ end $$;
 -- adicional/responsável sim-não), se existirem
 drop function if exists public.ct_autocadastro(int,text,text,text,date,boolean,text,text,jsonb);
 drop function if exists public.ct_autocadastro(int,text,text,text,date,boolean,text,text,jsonb,boolean);
+-- assinatura com captcha mas sem convite do grupo (antes de 21/12/2026)
+drop function if exists public.ct_autocadastro(int,text,text,date,text,text,text,jsonb,boolean,uuid,text,text);
 -- estado público das casas para o seletor do autocadastro (sem dados pessoais):
 -- livre | pendente (aguardando liberação) | ocupada (já cadastrada)
 create or replace function public.ct_casas_publicas()
@@ -972,6 +974,54 @@ returns jsonb language sql security definer set search_path = public as $$
   from public.casas c
 $$;
 
+
+-- ------------------------------------------------- convite do grupo
+-- Linha única (id = 1). Trocar o código = substituir o hash: o link
+-- anterior morre na hora. RLS ligado, nenhuma política pública:
+-- acesso só pelas RPCs security definer abaixo.
+create table if not exists public.convite_grupo (
+  id int primary key check (id = 1),
+  codigo_hash text not null,
+  atualizado_em timestamptz not null default now()
+);
+alter table public.convite_grupo enable row level security;
+
+-- confere o código do link; devolve só true/false, nada além disso.
+-- false para código vazio/ausente ou nenhum convite configurado.
+create or replace function public.ct_validar_convite(p_codigo text)
+returns boolean language sql security definer set search_path = public as $$
+  select exists (
+    select 1 from public.convite_grupo
+     where id = 1
+       and trim(coalesce(p_codigo, '')) <> ''
+       and codigo_hash = encode(
+             extensions.digest(upper(trim(p_codigo)), 'sha256'), 'hex'))
+$$;
+
+-- admin gera um código novo (TROPICAL-XXXXXX, 6 caracteres sem
+-- ambíguos 0/O/1/I), grava só o hash substituindo o anterior e
+-- devolve o código em texto puro uma única vez — ele não fica
+-- guardado em lugar nenhum e não pode ser recuperado depois.
+create or replace function public.ct_gerar_convite(p_token text)
+returns text language plpgsql security definer set search_path = public as $$
+declare
+  v_alfabeto constant text := 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  v_bytes bytea := extensions.gen_random_bytes(6);
+  v_codigo text := 'TROPICAL-';
+  i int;
+begin
+  perform public.ct_exigir_admin(p_token);
+  for i in 0..5 loop
+    v_codigo := v_codigo ||
+      substr(v_alfabeto, (get_byte(v_bytes, i) % 32) + 1, 1);
+  end loop;
+  insert into public.convite_grupo (id, codigo_hash, atualizado_em)
+  values (1, encode(extensions.digest(v_codigo, 'sha256'), 'hex'), now())
+  on conflict (id) do update
+    set codigo_hash = excluded.codigo_hash,
+        atualizado_em = excluded.atualizado_em;
+  return v_codigo;
+end $$;
 
 -- ------------------------------------------------- proteção anti-rajada
 -- Implantada em 20/12/2026 após rajada automatizada de 30 cadastros de
@@ -1025,11 +1075,12 @@ end $$;
 -- cadastrada ou com cadastro aguardando liberação é recusada.
 -- E-mail obrigatório e único (acesso e recuperação de senha).
 -- p_veiculos: jsonb array de {placa, modelo, cor} (opcional, até 5).
+-- p_convite: código do link secreto do grupo, validado antes de tudo.
 create or replace function public.ct_autocadastro(
   p_casa int, p_nome text, p_telefone text, p_data_nascimento date,
   p_email text, p_login text, p_senha text, p_veiculos jsonb,
   p_aceite_lgpd boolean, p_desafio_id uuid, p_desafio_resposta text,
-  p_honeypot text)
+  p_honeypot text, p_convite text)
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare
   v_login text := lower(trim(coalesce(p_login,'')));
@@ -1038,6 +1089,9 @@ declare
   v_id uuid; v_ocupada boolean; v jsonb; v_placa text; v_qtd int;
   v_resposta text;
 begin
+  -- link secreto do grupo: sem convite válido, nada mais é avaliado
+  if not public.ct_validar_convite(p_convite) then
+    raise exception 'convite inválido'; end if;
   -- travas anti-robô (valem também para chamada direta na API)
   if trim(coalesce(p_honeypot,'')) <> '' then
     raise exception 'cadastro recusado'; end if;
@@ -1218,7 +1272,9 @@ begin
     'ct_estado()',
     'ct_casas_publicas()',
     'ct_novo_desafio()',
-    'ct_autocadastro(int,text,text,date,text,text,text,jsonb,boolean,uuid,text,text)',
+    'ct_validar_convite(text)',
+    'ct_gerar_convite(text)',
+    'ct_autocadastro(int,text,text,date,text,text,text,jsonb,boolean,uuid,text,text,text)',
     'ct_aprovar_cadastro(text,uuid)',
     'ct_recusar_cadastro(text,uuid)',
     'ct_resetar_casa(text,int)',
